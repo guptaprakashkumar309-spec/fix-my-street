@@ -1,0 +1,819 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Department Management Portal | FixMyStreet</title>
+
+  <!-- PWA Manifest & Icons -->
+  <link rel="manifest" href="/manifest.json">
+  <meta name="theme-color" content="#12382c">
+  <link rel="icon" type="image/svg+xml" href="/static/images/logo.svg">
+
+  <!-- Tailwind CSS & FontAwesome -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+  
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap');
+    body {
+      font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+      background-color: #f6f8f7;
+      color: #1c2826;
+    }
+    .badge-status-reported { background-color: #fef3c7; color: #92400e; border: 1px solid #fde68a; }
+    .badge-status-inspected { background-color: #e0f2fe; color: #0369a1; border: 1px solid #bae6fd; }
+    .badge-status-team_assigned { background-color: #ede9fe; color: #6d28d9; border: 1px solid #ddd6fe; }
+    .badge-status-in_progress { background-color: #ffedd5; color: #c2410c; border: 1px solid #fed7aa; }
+    .badge-status-resolved { background-color: #dcfce7; color: #15803d; border: 1px solid #bbf7d0; }
+
+    .modal-backdrop {
+      background-color: rgba(18, 56, 44, 0.65);
+      backdrop-filter: blur(4px);
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col antialiased">
+
+  <!-- TOP MUNICIPAL COMMAND HEADER -->
+  <header class="bg-[#12382c] text-white border-b border-[#0b241c] sticky top-0 z-40 shadow-sm">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+      
+      <!-- Brand & Gov Portal Tag -->
+      <div class="flex items-center gap-3">
+        <a href="/" class="flex items-center gap-2">
+          <img src="/static/images/logo.svg" alt="FixMyStreet" class="w-8 h-8">
+          <span class="text-xl font-black tracking-tight text-white">FixMy<span class="text-emerald-400">Street</span></span>
+        </a>
+        <span class="text-xs text-emerald-400/60 font-medium hidden sm:inline-block">|</span>
+        <span class="text-xs bg-emerald-900/60 text-emerald-300 px-2.5 py-0.5 rounded-full font-semibold border border-emerald-700/50 hidden sm:inline-flex items-center gap-1.5">
+          <i class="fa-solid fa-building-shield text-[10px]"></i> Municipal Command Center
+        </span>
+      </div>
+
+      <!-- Center / Right Controls with Balanced Gap -->
+      <div class="flex items-center gap-2 sm:gap-3">
+        <!-- Active Officer Profile Pill -->
+        <div class="hidden md:flex items-center gap-2 px-3 py-1 bg-white/10 rounded-lg text-xs border border-white/15">
+          <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+          <span class="font-medium text-slate-200">Active Officer:</span>
+          <strong class="text-white" id="officer-display-name">JE S. K. Sharma (PWD)</strong>
+        </div>
+
+        <a href="/admin-dashboard" class="flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold rounded-lg bg-indigo-900/80 hover:bg-indigo-800 text-indigo-200 border border-indigo-700/60 transition shadow-xs">
+          <i class="fa-solid fa-crown text-amber-400 text-xs"></i>
+          <span class="hidden sm:inline">Admin Console</span>
+        </a>
+
+        <!-- Back to Citizen Portal Button -->
+        <a href="/" class="flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-bold rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 transition shadow-xs">
+          <i class="fa-solid fa-house-chimney text-xs"></i>
+          <span>Citizen Portal</span>
+        </a>
+      </div>
+
+    </div>
+  </header>
+
+  <!-- ROLE NOTICE BANNER IF VIEWING AS CITIZEN -->
+  <div id="citizen-role-banner" class="hidden bg-amber-50 border-b border-amber-200 px-4 py-2.5 text-xs text-amber-900">
+    <div class="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-2">
+      <div class="flex items-center gap-2">
+        <i class="fa-solid fa-triangle-exclamation text-amber-600 text-sm"></i>
+        <span><strong>Citizen Role Notice:</strong> You are viewing the municipal queue in read-only mode. Field squad dispatch is restricted to authorized officers.</span>
+      </div>
+      <button onclick="switchRoleDemo('officer')" class="px-3 py-1 bg-amber-600 hover:bg-amber-700 text-white font-bold rounded-lg transition whitespace-nowrap shadow-xs">
+        Switch to PWD Officer (Demo) ➔
+      </button>
+    </div>
+  </div>
+
+  <!-- SUB-HEADER TITLE BAR -->
+  <div class="bg-white border-b border-[#e2ddd5] py-5 px-4 sm:px-6 lg:px-8">
+    <div class="max-w-7xl mx-auto flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+      <div>
+        <div class="flex items-center gap-2 text-xs text-slate-500 font-medium mb-1">
+          <span>Municipal Operations</span>
+          <span>•</span>
+          <span class="text-[#164e3f] font-semibold">Civic Complaint Tracking & Field Dispatch</span>
+        </div>
+        <h1 class="text-2xl font-black text-slate-900 tracking-tight">
+          Department Work Progress Dashboard
+        </h1>
+        <p class="text-xs text-slate-600 mt-1">
+          Monitor incoming citizen tickets, dispatch zonal maintenance squads, post inspection proof, and verify resolutions.
+        </p>
+      </div>
+
+      <!-- Quick action shortcut buttons -->
+      <div class="flex items-center gap-2.5">
+        <button onclick="refreshDashboard()" class="px-3.5 py-2 text-xs font-bold rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 transition flex items-center gap-1.5 shadow-xs">
+          <i class="fa-solid fa-rotate text-slate-500" id="refresh-icon"></i>
+          <span>Refresh Data</span>
+        </button>
+        <a href="/" class="px-3.5 py-2 text-xs font-bold rounded-xl bg-[#164e3f] hover:bg-[#103b30] text-white transition flex items-center gap-1.5 shadow-xs">
+          <i class="fa-solid fa-plus text-xs"></i>
+          <span>Log New Civic Issue</span>
+        </a>
+      </div>
+    </div>
+  </div>
+
+  <!-- MAIN CONTAINER -->
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 flex-1 w-full space-y-6">
+
+    <!-- CLARIFIED OFFICER SCOPE & PERMISSIONS CARD -->
+    <div class="bg-gradient-to-r from-amber-50 via-orange-50 to-slate-50 rounded-2xl border border-amber-200 p-5 shadow-xs">
+      <div class="flex items-start gap-3">
+        <div class="w-10 h-10 rounded-xl bg-amber-600 text-white flex items-center justify-center text-lg flex-shrink-0 mt-0.5 shadow-sm">
+          <i class="fa-solid fa-shield-halved"></i>
+        </div>
+        <div class="flex-1 space-y-2">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-1">
+            <h2 class="text-sm font-bold text-amber-950">
+              Department Officer Role Scope & Field Authority
+            </h2>
+            <span class="text-[11px] font-semibold text-amber-800 bg-amber-200/60 px-2.5 py-0.5 rounded-full w-max">
+              Role: Municipal Field Officer (PWD / Jal Sansthan / Sanitation / Power)
+            </span>
+          </div>
+          
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs pt-1">
+            <div class="p-3 bg-white/90 rounded-xl border border-amber-200/80 space-y-1">
+              <strong class="text-amber-900 font-bold flex items-center gap-1.5">
+                <i class="fa-solid fa-circle-check text-emerald-600"></i> What you CAN do in this Dashboard:
+              </strong>
+              <ul class="list-disc pl-5 text-slate-600 space-y-0.5 text-[11px]">
+                <li>Inspect incoming civic complaints allocated to your department wing.</li>
+                <li>Allocate specialized repair squads (e.g. <em>Rapid Pothole Squad #4</em>, <em>Pipeline Crew</em>).</li>
+                <li>Commit to SLA target resolution dates (e.g. <em>Within 48 hours</em>, <em>Within 3 days</em>).</li>
+                <li>Upload "After Repair" photographic proof and mark problems as <strong>Resolved</strong>.</li>
+                <li>Auto-dispatch real-time citizen notifications (simulated SMS / WhatsApp).</li>
+              </ul>
+            </div>
+
+            <div class="p-3 bg-white/90 rounded-xl border border-rose-200/80 space-y-1">
+              <strong class="text-rose-950 font-bold flex items-center gap-1.5">
+                <i class="fa-solid fa-ban text-rose-600"></i> What is RESTRICTED for Officers:
+              </strong>
+              <ul class="list-disc pl-5 text-slate-600 space-y-0.5 text-[11px]">
+                <li>Cannot reassign complaints outside your jurisdiction to other department wings.</li>
+                <li>Cannot modify citizen or officer user account roles and passwords.</li>
+                <li>Cannot delete public complaint records or purge the civic database.</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- KPI STATS CARDS -->
+    <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 sm:gap-4">
+      
+      <!-- Total -->
+      <div class="bg-white rounded-2xl p-4 border border-[#e2ddd5] shadow-xs">
+        <div class="flex items-center justify-between text-slate-400 mb-2">
+          <span class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Total</span>
+          <i class="fa-regular fa-folder-open text-sm"></i>
+        </div>
+        <div class="text-2xl font-black text-slate-900" id="totalCount">0</div>
+        <div class="text-[11px] text-slate-500 mt-0.5">All Ward Tickets</div>
+      </div>
+
+      <!-- Reported / Pending -->
+      <div class="bg-white rounded-2xl p-4 border border-amber-200 bg-amber-50/20 shadow-xs">
+        <div class="flex items-center justify-between text-amber-600 mb-2">
+          <span class="text-[11px] font-bold uppercase tracking-wider text-amber-800">Pending</span>
+          <i class="fa-solid fa-clock text-sm"></i>
+        </div>
+        <div class="text-2xl font-black text-amber-900" id="pendingCount">0</div>
+        <div class="text-[11px] text-amber-700 mt-0.5">Awaiting Fix</div>
+      </div>
+
+      <!-- Inspected -->
+      <div class="bg-white rounded-2xl p-4 border border-sky-200 bg-sky-50/20 shadow-xs">
+        <div class="flex items-center justify-between text-sky-600 mb-2">
+          <span class="text-[11px] font-bold uppercase tracking-wider text-sky-800">Inspected</span>
+          <i class="fa-solid fa-person-walking text-sm"></i>
+        </div>
+        <div class="text-2xl font-black text-sky-900" id="inspectedCount">0</div>
+        <div class="text-[11px] text-sky-700 mt-0.5">JE Survey Done</div>
+      </div>
+
+      <!-- In Progress -->
+      <div class="bg-white rounded-2xl p-4 border border-orange-200 bg-orange-50/20 shadow-xs">
+        <div class="flex items-center justify-between text-orange-600 mb-2">
+          <span class="text-[11px] font-bold uppercase tracking-wider text-orange-800">In Progress</span>
+          <i class="fa-solid fa-wrench text-sm"></i>
+        </div>
+        <div class="text-2xl font-black text-orange-900" id="progressCount">0</div>
+        <div class="text-[11px] text-orange-700 mt-0.5">Squad on Site</div>
+      </div>
+
+      <!-- Resolved -->
+      <div class="bg-white rounded-2xl p-4 border border-emerald-200 bg-emerald-50/20 shadow-xs">
+        <div class="flex items-center justify-between text-emerald-600 mb-2">
+          <span class="text-[11px] font-bold uppercase tracking-wider text-emerald-800">Resolved</span>
+          <i class="fa-solid fa-circle-check text-sm"></i>
+        </div>
+        <div class="text-2xl font-black text-emerald-900" id="resolvedCount">0</div>
+        <div class="text-[11px] text-emerald-700 mt-0.5">Verified & Closed</div>
+      </div>
+
+      <!-- Civic Urgency / High Consensus -->
+      <div class="bg-white rounded-2xl p-4 border border-rose-200 bg-rose-50/20 shadow-xs">
+        <div class="flex items-center justify-between text-rose-600 mb-2">
+          <span class="text-[11px] font-bold uppercase tracking-wider text-rose-800">High Urgency</span>
+          <i class="fa-solid fa-fire-flame-curved text-sm"></i>
+        </div>
+        <div class="text-2xl font-black text-rose-900" id="urgencyCount">0</div>
+        <div class="text-[11px] text-rose-700 mt-0.5">10+ Resident Votes</div>
+      </div>
+
+    </div>
+
+    <!-- MAIN COMPLAINTS WORK TABLE PANEL -->
+    <div class="bg-white rounded-2xl border border-[#e2ddd5] shadow-xs overflow-hidden">
+      
+      <!-- Panel Header & Toolbar -->
+      <div class="p-4 sm:p-5 border-b border-[#e2ddd5] space-y-4">
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+          <div>
+            <h2 class="text-base font-black text-slate-900 flex items-center gap-2">
+              <i class="fa-solid fa-list-check text-[#164e3f]"></i>
+              <span>Active Civic Work Orders</span>
+            </h2>
+            <p class="text-xs text-slate-500 mt-0.5" id="complaints-count-msg">Loading complaints...</p>
+          </div>
+
+          <!-- Department Switcher Pills -->
+          <div class="flex items-center gap-1.5 overflow-x-auto text-xs pb-1">
+            <button onclick="filterByDept('all')" data-dept="all" class="dept-pill px-3 py-1.5 rounded-lg font-bold bg-[#164e3f] text-white shadow-xs">All Departments</button>
+            <button onclick="filterByDept('Public Works Department')" data-dept="Public Works Department" class="dept-pill px-3 py-1.5 rounded-lg font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200">🛣️ PWD / Roads</button>
+            <button onclick="filterByDept('Municipal Electricity')" data-dept="Municipal Electricity" class="dept-pill px-3 py-1.5 rounded-lg font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200">💡 Street Lighting</button>
+            <button onclick="filterByDept('Jal Sansthan')" data-dept="Jal Sansthan" class="dept-pill px-3 py-1.5 rounded-lg font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200">🚰 Water Board</button>
+            <button onclick="filterByDept('Sanitation')" data-dept="Sanitation" class="dept-pill px-3 py-1.5 rounded-lg font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200">♻️ Sanitation</button>
+          </div>
+        </div>
+
+        <!-- Search & Dropdown Filters Grid -->
+        <div class="grid grid-cols-1 sm:grid-cols-12 gap-3 text-xs">
+          <!-- Search box -->
+          <div class="sm:col-span-5 relative">
+            <i class="fa-solid fa-magnifying-glass absolute left-3 top-3 text-slate-400"></i>
+            <input type="text" id="search-input" placeholder="Search by Ticket ID (#FMS-...), street, ward, or keyword..." class="w-full pl-9 pr-3 py-2.5 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-[#164e3f]">
+          </div>
+
+          <!-- Status filter -->
+          <div class="sm:col-span-3">
+            <select id="status-filter" class="w-full py-2.5 px-3 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-[#164e3f] bg-white">
+              <option value="all">All Stages (सभी स्थितियां)</option>
+              <option value="reported">Reported (New Complaint)</option>
+              <option value="inspected">Inspection Confirmed</option>
+              <option value="team_assigned">Team Assigned</option>
+              <option value="in_progress">Work in Progress</option>
+              <option value="resolved">Resolved & Closed</option>
+            </select>
+          </div>
+
+          <!-- Category filter -->
+          <div class="sm:col-span-2">
+            <select id="category-filter" class="w-full py-2.5 px-3 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-[#164e3f] bg-white">
+              <option value="all">All Categories</option>
+              <option value="pothole">Roads & Potholes</option>
+              <option value="streetlight">Street Lighting</option>
+              <option value="water">Water Supply</option>
+              <option value="garbage">Garbage</option>
+              <option value="footpath">Footpaths & Parks</option>
+              <option value="other">Other Issues</option>
+            </select>
+          </div>
+
+          <!-- Urgency sort -->
+          <div class="sm:col-span-2">
+            <select id="sort-filter" class="w-full py-2.5 px-3 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-[#164e3f] bg-white font-semibold text-slate-800">
+              <option value="priority">🔥 Highest Urgency First</option>
+              <option value="newest">🕒 Newest First</option>
+              <option value="oldest">⏳ Oldest Tickets First</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <!-- Complaints Data Table -->
+      <div class="overflow-x-auto">
+        <table class="w-full text-left border-collapse text-xs">
+          <thead class="bg-slate-50 text-slate-700 border-b border-slate-200 uppercase font-bold text-[11px]">
+            <tr>
+              <th class="p-3.5 pl-5">Ticket ID</th>
+              <th class="p-3.5">Complaint & Location</th>
+              <th class="p-3.5 text-center">Community Urgency</th>
+              <th class="p-3.5">Department & Squad</th>
+              <th class="p-3.5">Current Progress</th>
+              <th class="p-3.5">Target SLA</th>
+              <th class="p-3.5 pr-5 text-right">Officer Actions</th>
+            </tr>
+          </thead>
+          <tbody id="reports-table-body" class="divide-y divide-slate-100">
+            <!-- Dynamically populated -->
+          </tbody>
+        </table>
+      </div>
+
+      <!-- Empty state -->
+      <div id="table-empty-state" class="hidden p-12 text-center text-slate-400">
+        <i class="fa-solid fa-magnifying-glass text-3xl mb-2 text-slate-300"></i>
+        <p class="text-xs font-bold text-slate-700">No complaints match your filter criteria.</p>
+        <p class="text-[11px] text-slate-500 mt-0.5">Try clearing your filters or selecting a different department.</p>
+      </div>
+
+    </div>
+
+  </main>
+
+  <!-- MODAL: UPDATE WORK PROGRESS & DISPATCH -->
+  <div id="action-modal" class="fixed inset-0 z-50 flex items-center justify-center p-4 modal-backdrop hidden">
+    <div class="bg-white rounded-2xl max-w-lg w-full max-h-[92vh] overflow-y-auto p-6 shadow-2xl relative border border-[#e2ddd5]">
+      
+      <!-- Modal Header -->
+      <div class="flex items-center justify-between border-b border-slate-200 pb-3 mb-4">
+        <div>
+          <span class="text-[10px] font-bold uppercase tracking-wider text-amber-700">Official Municipal Action Console</span>
+          <h2 class="text-base font-black text-slate-900" id="modal-ticket-code">#FMS-2024-XXXX</h2>
+          <p class="text-xs text-slate-500 truncate max-w-sm" id="modal-ticket-title">Issue Title</p>
+        </div>
+        <button onclick="closeModal('action-modal')" class="text-slate-400 hover:text-slate-600 text-xl p-1">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+
+      <!-- Action Form -->
+      <form id="action-form" class="space-y-4 text-xs">
+        <input type="hidden" id="action-report-id">
+
+        <!-- Progress Stage Stepper Selector -->
+        <div>
+          <label class="block font-bold text-slate-800 mb-1.5">Update Work Stage *</label>
+          <select id="action-status-select" required class="w-full p-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-[#164e3f] bg-white font-semibold text-slate-800 text-xs">
+            <option value="inspected">🔍 Inspection Confirmed (Physical Verification Done)</option>
+            <option value="team_assigned">👷 Team Assigned (Maintenance Squad Allocated)</option>
+            <option value="in_progress">⚙️ Work in Progress (Labor & Machinery Active on Site)</option>
+            <option value="resolved">✅ Resolved & Fixed (Resolution Complete)</option>
+            <option value="reported">🔄 Reopen Complaint</option>
+          </select>
+        </div>
+
+        <!-- Assigned Squad & Target ETA -->
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block font-bold text-slate-800 mb-1">Maintenance Squad Lead</label>
+            <input type="text" id="action-team-input" placeholder="e.g. Rapid Road Squad #4" class="w-full p-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-[#164e3f]">
+          </div>
+          <div>
+            <label class="block font-bold text-slate-800 mb-1">Target Completion ETA</label>
+            <input type="text" id="action-eta-input" placeholder="e.g. Within 48 Hours" class="w-full p-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-[#164e3f]">
+          </div>
+        </div>
+
+        <!-- Officer Designation -->
+        <div>
+          <label class="block font-bold text-slate-800 mb-1">Inspector / Officer Name</label>
+          <input type="text" id="action-officer-input" value="Junior Engineer S. K. Sharma (PWD)" class="w-full p-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-[#164e3f]">
+        </div>
+
+        <!-- Official Progress Notes -->
+        <div>
+          <label class="block font-bold text-slate-800 mb-1">Official Progress Remarks (Visible on Citizen Timeline) *</label>
+          <textarea id="action-comment-input" rows="3" required placeholder="Detail the on-site inspection findings, materials allocated, or work completed..." class="w-full p-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-[#164e3f]"></textarea>
+        </div>
+
+        <!-- Optional After-Fix Photo Proof Upload -->
+        <div class="p-3 bg-slate-50 border border-slate-200 rounded-xl">
+          <label class="block font-bold text-slate-800 mb-1">
+            <i class="fa-solid fa-camera text-emerald-700 mr-1"></i> Optional After-Fix Photo Proof
+          </label>
+          <input type="file" id="action-photo-input" accept="image/*" class="w-full text-slate-500 file:mr-3 file:py-1 file:px-2.5 file:rounded-md file:border-0 file:text-xs file:font-semibold file:bg-emerald-100 file:text-emerald-900 hover:file:bg-emerald-200">
+        </div>
+
+        <!-- Buttons -->
+        <div class="pt-2 border-t border-slate-200 flex items-center justify-end gap-2.5">
+          <button type="button" onclick="closeModal('action-modal')" class="px-4 py-2.5 font-semibold text-slate-600 hover:text-slate-800">
+            Cancel
+          </button>
+          <button type="submit" id="btn-submit-action" class="px-5 py-2.5 bg-[#164e3f] hover:bg-[#103b30] text-white font-bold rounded-xl shadow-xs transition flex items-center gap-2">
+            <i class="fa-solid fa-check"></i>
+            <span>Submit Update & Send Citizen Alert</span>
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: AUDIT TIMELINE INSPECTOR -->
+  <div id="timeline-modal" class="fixed inset-0 z-50 flex items-center justify-center p-4 modal-backdrop hidden">
+    <div class="bg-white rounded-2xl max-w-xl w-full max-h-[90vh] overflow-y-auto p-6 shadow-2xl relative border border-[#e2ddd5]">
+      <div class="flex items-center justify-between border-b border-slate-200 pb-3 mb-4">
+        <div>
+          <span class="text-[10px] font-bold uppercase tracking-wider text-slate-500">Public Audit Trail</span>
+          <h2 class="text-base font-black text-slate-900" id="timeline-modal-code">#FMS-2024-XXXX</h2>
+        </div>
+        <button onclick="closeModal('timeline-modal')" class="text-slate-400 hover:text-slate-600 text-xl p-1">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+
+      <div id="timeline-modal-content" class="space-y-3">
+        <!-- Injected via JavaScript -->
+      </div>
+    </div>
+  </div>
+
+  <!-- LIVE SIMULATED CITIZEN SMS / ALERT NOTIFICATION TOAST -->
+  <div id="live-notification-toast" class="fixed bottom-5 right-5 z-50 max-w-md bg-slate-900 text-white rounded-2xl p-4 shadow-2xl border border-slate-700 hidden items-start gap-3 transition-all duration-300">
+    <div class="w-8 h-8 rounded-full bg-emerald-500/20 text-emerald-400 flex items-center justify-center text-sm flex-shrink-0 mt-0.5">
+      <i class="fa-solid fa-bell"></i>
+    </div>
+    <div class="flex-1">
+      <div class="flex items-center justify-between text-[11px] text-slate-400 mb-0.5">
+        <span class="font-bold text-emerald-400 flex items-center gap-1">
+          <i class="fa-solid fa-comment-sms"></i> Automated Citizen Alert Dispatched
+        </span>
+        <span>Just now</span>
+      </div>
+      <p class="text-xs text-slate-200 leading-snug" id="live-toast-message">Notification message</p>
+    </div>
+    <button onclick="document.getElementById('live-notification-toast').classList.add('hidden')" class="text-slate-400 hover:text-white text-xs">
+      <i class="fa-solid fa-xmark"></i>
+    </button>
+  </div>
+
+  <!-- JAVASCRIPT LOGIC -->
+  <script>
+    let allReports = [];
+    let activeDept = 'all';
+
+    const statusBadgeClass = {
+      reported: 'badge-status-reported',
+      inspected: 'badge-status-inspected',
+      team_assigned: 'badge-status-team_assigned',
+      in_progress: 'badge-status-in_progress',
+      resolved: 'badge-status-resolved'
+    };
+
+    const statusNames = {
+      reported: 'Reported',
+      inspected: 'Inspection Confirmed',
+      team_assigned: 'Team Assigned',
+      in_progress: 'Work in Progress',
+      resolved: 'Resolved / Fixed'
+    };
+
+    document.addEventListener('DOMContentLoaded', () => {
+      // Check role permissions on load
+      checkOfficerRole();
+      refreshDashboard();
+
+      document.getElementById('search-input').addEventListener('input', debounce(renderTable, 250));
+      document.getElementById('status-filter').addEventListener('change', renderTable);
+      document.getElementById('category-filter').addEventListener('change', renderTable);
+      document.getElementById('sort-filter').addEventListener('change', renderTable);
+      document.getElementById('action-form').addEventListener('submit', handleActionSubmit);
+    });
+
+    function checkOfficerRole() {
+      const user = JSON.parse(localStorage.getItem('fms_current_user') || 'null');
+      const officerNameEl = document.getElementById('officer-display-name');
+      const citizenWarningEl = document.getElementById('citizen-role-banner');
+
+      if (user) {
+        if (user.role === 'admin') {
+          if (officerNameEl) officerNameEl.textContent = `${user.name} (Admin)`;
+          if (citizenWarningEl) citizenWarningEl.classList.add('hidden');
+        } else if (user.role === 'officer') {
+          if (officerNameEl) officerNameEl.textContent = `${user.name} (${user.department ? user.department.split(' ')[0] : 'Officer'})`;
+          if (citizenWarningEl) citizenWarningEl.classList.add('hidden');
+        } else {
+          if (officerNameEl) officerNameEl.textContent = `${user.name} (Citizen)`;
+          if (citizenWarningEl) citizenWarningEl.classList.remove('hidden');
+        }
+      }
+    }
+
+    async function switchRoleDemo(role) {
+      try {
+        const res = await fetch('/api/auth/login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ demo_role: role })
+        });
+        const data = await res.json();
+        if (data.success) {
+          localStorage.setItem('fms_current_user', JSON.stringify(data.user));
+          window.location.reload();
+        }
+      } catch (err) {
+        console.error(err);
+      }
+    }
+
+    function debounce(func, delay) {
+      let timer;
+      return function (...args) {
+        clearTimeout(timer);
+        timer = setTimeout(() => func.apply(this, args), delay);
+      };
+    }
+
+    async function loadStats() {
+      try {
+        const res = await fetch('/api/stats');
+        const data = await res.json();
+        document.getElementById('totalCount').textContent = data.total || 0;
+        document.getElementById('pendingCount').textContent = data.pending || 0;
+        document.getElementById('inspectedCount').textContent = data.inspected || 0;
+        document.getElementById('progressCount').textContent = data.in_progress || 0;
+        document.getElementById('resolvedCount').textContent = data.resolved || 0;
+        document.getElementById('urgencyCount').textContent = data.high_urgency || 0;
+      } catch (err) {
+        console.error('Stats loading error:', err);
+      }
+    }
+
+    async function loadReports() {
+      const msg = document.getElementById('complaints-count-msg');
+      msg.textContent = 'Loading complaints...';
+      try {
+        const res = await fetch('/api/reports?sort=priority');
+        allReports = await res.json();
+        renderTable();
+      } catch (err) {
+        console.error('Reports loading error:', err);
+        msg.textContent = 'Failed to load complaints from server.';
+      }
+    }
+
+    async function refreshDashboard() {
+      const icon = document.getElementById('refresh-icon');
+      if (icon) icon.classList.add('fa-spin');
+      await Promise.all([loadStats(), loadReports()]);
+      if (icon) icon.classList.remove('fa-spin');
+    }
+
+    function filterByDept(dept) {
+      activeDept = dept;
+      document.querySelectorAll('.dept-pill').forEach(btn => {
+        if (btn.getAttribute('data-dept') === dept) {
+          btn.className = 'dept-pill px-3 py-1.5 rounded-lg font-bold bg-[#164e3f] text-white shadow-xs';
+        } else {
+          btn.className = 'dept-pill px-3 py-1.5 rounded-lg font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200';
+        }
+      });
+      renderTable();
+    }
+
+    function renderTable() {
+      const tbody = document.getElementById('reports-table-body');
+      const emptyState = document.getElementById('table-empty-state');
+      const countMsg = document.getElementById('complaints-count-msg');
+
+      const search = (document.getElementById('search-input')?.value || '').toLowerCase().trim();
+      const statusFilter = document.getElementById('status-filter')?.value || 'all';
+      const catFilter = document.getElementById('category-filter')?.value || 'all';
+      const sortFilter = document.getElementById('sort-filter')?.value || 'priority';
+
+      let filtered = allReports.filter(r => {
+        const matchDept = (activeDept === 'all') || (r.department && r.department.toLowerCase().includes(activeDept.toLowerCase()));
+        const matchStatus = (statusFilter === 'all') || (r.status === statusFilter);
+        const matchCat = (catFilter === 'all') || (r.category === catFilter);
+        const matchSearch = !search ||
+          (r.title && r.title.toLowerCase().includes(search)) ||
+          (r.report_code && r.report_code.toLowerCase().includes(search)) ||
+          (r.ward && r.ward.toLowerCase().includes(search)) ||
+          (r.street_address && r.street_address.toLowerCase().includes(search));
+
+        return matchDept && matchStatus && matchCat && matchSearch;
+      });
+
+      // Sorting
+      if (sortFilter === 'priority') {
+        filtered.sort((a, b) => (b.confirmations_count || 0) - (a.confirmations_count || 0));
+      } else if (sortFilter === 'newest') {
+        filtered.sort((a, b) => b.id - a.id);
+      } else if (sortFilter === 'oldest') {
+        filtered.sort((a, b) => a.id - b.id);
+      }
+
+      countMsg.textContent = `Showing ${filtered.length} active ticket(s)`;
+
+      if (filtered.length === 0) {
+        tbody.innerHTML = '';
+        emptyState.classList.remove('hidden');
+        return;
+      }
+
+      emptyState.classList.add('hidden');
+
+      tbody.innerHTML = filtered.map(r => {
+        const badgeClass = statusBadgeClass[r.status] || 'badge-status-reported';
+        const statusLabel = statusNames[r.status] || r.status;
+        const votes = r.confirmations_count || 0;
+        const isHighUrgency = votes >= 10;
+
+        return `
+          <tr class="hover:bg-slate-50 transition border-b border-slate-100">
+            <!-- Ticket Code -->
+            <td class="p-3.5 pl-5">
+              <span class="font-mono font-bold text-slate-700 bg-slate-100 px-2 py-0.5 rounded text-[11px] block w-max">
+                ${r.report_code || '#' + r.id}
+              </span>
+              <span class="text-[10px] text-slate-400 mt-0.5 block">${r.created_at || 'Recently'}</span>
+            </td>
+
+            <!-- Title & Location -->
+            <td class="p-3.5 max-w-xs">
+              <div class="flex items-start gap-2.5">
+                <img src="${r.image_url || '/static/images/other.svg'}" alt="" class="w-10 h-10 rounded-lg object-cover bg-slate-900 border border-slate-200 flex-shrink-0">
+                <div class="min-w-0">
+                  <h4 class="font-bold text-slate-900 truncate hover:text-[#164e3f]">${escapeHtml(r.title)}</h4>
+                  <p class="text-[11px] text-slate-500 truncate mt-0.5"><i class="fa-solid fa-location-dot text-rose-500 mr-1"></i>${escapeHtml(r.ward || r.street_address)}</p>
+                </div>
+              </div>
+            </td>
+
+            <!-- Community Urgency (CPI) -->
+            <td class="p-3.5 text-center whitespace-nowrap">
+              <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold ${isHighUrgency ? 'bg-rose-100 text-rose-800 border border-rose-300' : 'bg-slate-100 text-slate-700'}">
+                <i class="fa-solid fa-thumbs-up ${isHighUrgency ? 'text-rose-600' : 'text-slate-400'}"></i>
+                <span>${votes} Confirms</span>
+              </span>
+            </td>
+
+            <!-- Department & Squad -->
+            <td class="p-3.5">
+              <div class="font-semibold text-slate-800">${escapeHtml(r.department || 'Civic Authority')}</div>
+              <div class="text-[11px] text-blue-700 flex items-center gap-1 mt-0.5">
+                <i class="fa-solid fa-helmet-safety text-slate-400"></i> ${escapeHtml(r.assigned_team || 'Pending Allocation')}
+              </div>
+            </td>
+
+            <!-- Status Badge -->
+            <td class="p-3.5 whitespace-nowrap">
+              <span class="px-2.5 py-1 rounded-full font-bold text-xs ${badgeClass}">
+                ${statusLabel}
+              </span>
+            </td>
+
+            <!-- Target SLA -->
+            <td class="p-3.5 whitespace-nowrap">
+              <div class="flex items-center gap-1 text-slate-700 font-medium">
+                <i class="fa-regular fa-clock text-slate-400"></i>
+                <span>${escapeHtml(r.target_resolution_date || 'Within 14 days')}</span>
+              </div>
+            </td>
+
+            <!-- Actions -->
+            <td class="p-3.5 pr-5 text-right whitespace-nowrap space-x-1.5">
+              <button onclick="openActionModal(${r.id})" class="px-3 py-1.5 bg-[#164e3f] hover:bg-[#103b30] text-white font-bold rounded-lg shadow-xs transition inline-flex items-center gap-1">
+                <i class="fa-solid fa-pen-to-square"></i>
+                <span>Update Progress</span>
+              </button>
+              <button onclick="viewAuditTrail(${r.id})" class="px-2.5 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold rounded-lg transition" title="Inspect Timeline Audit">
+                <i class="fa-solid fa-timeline"></i>
+              </button>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function openActionModal(reportId) {
+      const r = allReports.find(item => item.id === reportId);
+      if (!r) return;
+
+      document.getElementById('action-report-id').value = r.id;
+      document.getElementById('modal-ticket-code').textContent = r.report_code || `#FMS-2024-${r.id}`;
+      document.getElementById('modal-ticket-title').textContent = r.title;
+      document.getElementById('action-status-select').value = r.status;
+      document.getElementById('action-team-input').value = r.assigned_team === 'Pending Assignment' ? 'Rapid Road Squad #4' : (r.assigned_team || '');
+      document.getElementById('action-eta-input').value = r.target_resolution_date || 'Within 48 Hours';
+      document.getElementById('action-comment-input').value = `Inspection conducted by Junior Engineer. Repair team deployed with materials on-site.`;
+
+      document.getElementById('action-modal').classList.remove('hidden');
+    }
+
+    async function handleActionSubmit(e) {
+      e.preventDefault();
+      const user = JSON.parse(localStorage.getItem('fms_current_user') || 'null');
+      if (user && user.role === 'citizen') {
+        alert("Permission Denied: Citizens cannot modify municipal repair status. Please sign in as a Department Officer or Admin.");
+        return;
+      }
+
+      const reportId = document.getElementById('action-report-id').value;
+      const status = document.getElementById('action-status-select').value;
+      const assigned_team = document.getElementById('action-team-input').value.trim();
+      const target_resolution_date = document.getElementById('action-eta-input').value.trim();
+      const actor = document.getElementById('action-officer-input').value.trim();
+      const comment = document.getElementById('action-comment-input').value.trim();
+
+      const btn = document.getElementById('btn-submit-action');
+      btn.disabled = true;
+      btn.innerHTML = `<i class="fa-solid fa-spinner fa-spin mr-1"></i> Dispatching...`;
+
+      try {
+        const res = await fetch(`/api/reports/${reportId}/department/update`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            status,
+            assigned_team,
+            target_resolution_date,
+            actor,
+            comment,
+            user_role: user ? user.role : 'officer'
+          })
+        });
+
+        const data = await res.json();
+        if (data.success) {
+          closeModal('action-modal');
+          await refreshDashboard();
+
+          // Show simulated SMS alert toast
+          if (data.notification_alert) {
+            showNotificationToast(data.notification_alert);
+          }
+        } else {
+          alert(data.error || 'Failed to update ticket.');
+        }
+      } catch (err) {
+        console.error('Update failed:', err);
+        alert('Could not update work order.');
+      } finally {
+        btn.disabled = false;
+        btn.innerHTML = `<i class="fa-solid fa-check"></i> Submit Update & Send Citizen Alert`;
+      }
+    }
+
+    async function viewAuditTrail(reportId) {
+      const modal = document.getElementById('timeline-modal');
+      const content = document.getElementById('timeline-modal-content');
+      const codeHeader = document.getElementById('timeline-modal-code');
+
+      modal.classList.remove('hidden');
+      content.innerHTML = `<div class="py-8 text-center text-slate-400"><i class="fa-solid fa-spinner fa-spin text-xl text-[#164e3f]"></i><p class="text-xs mt-2">Loading timeline...</p></div>`;
+
+      try {
+        const res = await fetch(`/api/reports/${reportId}`);
+        const r = await res.json();
+        codeHeader.textContent = `${r.report_code || '#' + r.id} — ${r.title}`;
+
+        if (!r.timeline || r.timeline.length === 0) {
+          content.innerHTML = `<p class="text-xs text-slate-500">No events logged yet.</p>`;
+          return;
+        }
+
+        content.innerHTML = r.timeline.map((ev, i) => `
+          <div class="p-3 bg-slate-50 rounded-xl border border-slate-200">
+            <div class="flex items-center justify-between text-xs mb-1">
+              <strong class="text-slate-900">${escapeHtml(ev.title)}</strong>
+              <span class="font-mono text-[11px] text-slate-400">${ev.created_at}</span>
+            </div>
+            <p class="text-xs text-slate-600 leading-relaxed">${escapeHtml(ev.comment)}</p>
+            <div class="mt-2 text-[10px] text-slate-400 font-semibold"><i class="fa-solid fa-user-check text-emerald-600 mr-1"></i>Logged by: ${escapeHtml(ev.actor)}</div>
+          </div>
+        `).join('');
+      } catch (err) {
+        content.innerHTML = `<p class="text-xs text-red-500">Failed to load timeline.</p>`;
+      }
+    }
+
+    function showNotificationToast(msg) {
+      const toast = document.getElementById('live-notification-toast');
+      const toastMsg = document.getElementById('live-toast-message');
+      if (!toast || !toastMsg) return;
+
+      toastMsg.textContent = msg;
+      toast.classList.remove('hidden');
+      toast.classList.add('flex');
+
+      setTimeout(() => {
+        toast.classList.add('hidden');
+        toast.classList.remove('flex');
+      }, 7000);
+    }
+
+    function closeModal(id) {
+      const el = document.getElementById(id);
+      if (el) el.classList.add('hidden');
+    }
+
+    function escapeHtml(text) {
+      if (!text) return '';
+      const div = document.createElement('div');
+      div.textContent = text;
+      return div.innerHTML;
+    }
+  </script>
+</body>
+</html>

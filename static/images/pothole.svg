@@ -1,0 +1,71 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 400" width="100%" height="100%">
+  <defs>
+    <!-- Asphalt texture pattern -->
+    <linearGradient id="asphaltGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#374151"/>
+      <stop offset="50%" stop-color="#1f2937"/>
+      <stop offset="100%" stop-color="#111827"/>
+    </linearGradient>
+    <radialGradient id="puddleReflect" cx="45%" cy="50%" r="55%">
+      <stop offset="0%" stop-color="#60a5fa" stop-opacity="0.8"/>
+      <stop offset="35%" stop-color="#1e3a8a" stop-opacity="0.9"/>
+      <stop offset="70%" stop-color="#0f172a"/>
+      <stop offset="100%" stop-color="#020617"/>
+    </radialGradient>
+    <filter id="noiseFilter">
+      <feTurbulence type="fractalNoise" baseFrequency="0.85" numOctaves="3" stitchTiles="stitch"/>
+      <feColorMatrix type="matrix" values="0 0 0 0 0.15  0 0 0 0 0.15  0 0 0 0 0.15  0 0 0 0.35 0"/>
+      <feComposite in2="SourceGraphic" in="glint" operator="over"/>
+    </filter>
+  </defs>
+
+  <!-- Asphalt Road Background -->
+  <rect width="600" height="400" fill="url(#asphaltGrad)"/>
+
+  <!-- Texture noise dots -->
+  <g fill="#9ca3af" opacity="0.15">
+    <circle cx="50" cy="80" r="1.5"/><circle cx="120" cy="40" r="2"/><circle cx="210" cy="90" r="1.5"/>
+    <circle cx="340" cy="50" r="2.5"/><circle cx="480" cy="70" r="1.8"/><circle cx="540" cy="110" r="2"/>
+    <circle cx="80" cy="320" r="2"/><circle cx="170" cy="350" r="1.5"/><circle cx="450" cy="330" r="2.5"/>
+    <circle cx="520" cy="280" r="1.5"/><circle cx="70" cy="190" r="2"/><circle cx="530" cy="190" r="2"/>
+  </g>
+
+  <!-- Painted Road Line (Faded white lane marking) -->
+  <path d="M 0 140 Q 150 150 200 155" stroke="#f3f4f6" stroke-width="12" stroke-dasharray="25 15" opacity="0.45" stroke-linecap="round"/>
+  <path d="M 420 160 Q 520 165 600 170" stroke="#f3f4f6" stroke-width="12" stroke-dasharray="25 15" opacity="0.45" stroke-linecap="round"/>
+
+  <!-- Pothole Crater Outer Cracked Rim -->
+  <path d="M 180 230 Q 170 160 270 140 Q 380 130 430 170 Q 480 220 440 270 Q 380 320 260 310 Q 190 300 180 230 Z" fill="#111827" stroke="#4b5563" stroke-width="4"/>
+
+  <!-- Eroded asphalt stones & chunks -->
+  <ellipse cx="230" cy="155" rx="14" ry="9" fill="#4b5563"/>
+  <ellipse cx="390" cy="150" rx="16" ry="11" fill="#374151"/>
+  <ellipse cx="445" cy="210" rx="12" ry="8" fill="#4b5563"/>
+  <ellipse cx="430" cy="275" rx="15" ry="10" fill="#374151"/>
+  <ellipse cx="260" cy="305" rx="18" ry="12" fill="#4b5563"/>
+  <ellipse cx="195" cy="265" rx="13" ry="9" fill="#374151"/>
+
+  <!-- Radiating Cracks -->
+  <path d="M 180 210 L 120 200 L 80 180 M 120 200 L 90 230" stroke="#1f2937" stroke-width="3" stroke-linecap="round"/>
+  <path d="M 270 140 L 260 90 L 290 60 M 260 90 L 230 75" stroke="#1f2937" stroke-width="3" stroke-linecap="round"/>
+  <path d="M 430 170 L 490 140 L 540 130 M 490 140 L 510 170" stroke="#1f2937" stroke-width="3" stroke-linecap="round"/>
+  <path d="M 440 270 L 500 300 L 550 330" stroke="#1f2937" stroke-width="3" stroke-linecap="round"/>
+  <path d="M 260 310 L 230 360 L 190 380" stroke="#1f2937" stroke-width="3" stroke-linecap="round"/>
+
+  <!-- Water Puddle Inside Crater with Sky Reflection -->
+  <path d="M 210 230 Q 200 175 285 160 Q 370 150 410 185 Q 450 230 415 265 Q 365 300 275 290 Q 220 280 210 230 Z" fill="url(#puddleReflect)"/>
+
+  <!-- Water ripples and clouds reflection -->
+  <ellipse cx="310" cy="225" rx="60" ry="25" fill="#93c5fd" opacity="0.35"/>
+  <ellipse cx="325" cy="220" rx="35" ry="14" fill="#ffffff" opacity="0.45"/>
+  <path d="M 250 220 Q 290 230 330 220" stroke="#bfdbfe" stroke-width="1.5" fill="none" opacity="0.6"/>
+  <path d="M 270 240 Q 310 250 350 240" stroke="#bfdbfe" stroke-width="1.5" fill="none" opacity="0.5"/>
+
+  <!-- Loose Gravel Pebbles around edge -->
+  <circle cx="170" cy="245" r="4" fill="#6b7280"/>
+  <circle cx="160" cy="225" r="3" fill="#9ca3af"/>
+  <circle cx="215" cy="315" r="5" fill="#4b5563"/>
+  <circle cx="340" cy="315" r="4" fill="#6b7280"/>
+  <circle cx="455" cy="180" r="3.5" fill="#9ca3af"/>
+  <circle cx="465" cy="245" r="4.5" fill="#4b5563"/>
+</svg>

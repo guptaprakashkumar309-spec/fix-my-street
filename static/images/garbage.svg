@@ -1,0 +1,77 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 400" width="100%" height="100%">
+  <defs>
+    <linearGradient id="wallGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#94a3b8"/>
+      <stop offset="100%" stop-color="#64748b"/>
+    </linearGradient>
+    <linearGradient id="groundGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#475569"/>
+      <stop offset="100%" stop-color="#334155"/>
+    </linearGradient>
+    <linearGradient id="binGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#14532d"/>
+      <stop offset="30%" stop-color="#166534"/>
+      <stop offset="85%" stop-color="#15803d"/>
+      <stop offset="100%" stop-color="#14532d"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Background Wall -->
+  <rect width="600" height="240" fill="url(#wallGrad)"/>
+  <!-- Pavement Curb & Ground -->
+  <rect x="0" y="240" width="600" height="20" fill="#cbd5e1"/>
+  <rect x="0" y="260" width="600" height="140" fill="url(#groundGrad)"/>
+
+  <!-- Pavement tile grooves -->
+  <line x1="120" y1="260" x2="60" y2="400" stroke="#1e293b" stroke-width="2" opacity="0.4"/>
+  <line x1="300" y1="260" x2="260" y2="400" stroke="#1e293b" stroke-width="2" opacity="0.4"/>
+  <line x1="480" y1="260" x2="460" y2="400" stroke="#1e293b" stroke-width="2" opacity="0.4"/>
+
+  <!-- Cast Shadow under bin -->
+  <ellipse cx="300" cy="365" rx="140" ry="22" fill="#0f172a" opacity="0.6"/>
+
+  <!-- Green Wheelie Bin Body -->
+  <polygon points="215,160 385,160 365,355 235,355" fill="url(#binGrad)"/>
+  <!-- Bin ribbed reinforcements -->
+  <rect x="230" y="190" width="140" height="8" rx="2" fill="#14532d" opacity="0.6"/>
+  <rect x="233" y="240" width="134" height="8" rx="2" fill="#14532d" opacity="0.6"/>
+  <rect x="236" y="290" width="128" height="8" rx="2" fill="#14532d" opacity="0.6"/>
+
+  <!-- Bin Lid tilted open backwards -->
+  <polygon points="195,155 395,145 390,135 190,145" fill="#14532d"/>
+  <rect x="280" y="130" width="40" height="10" rx="3" fill="#0f172a"/>
+
+  <!-- Overflowing Pile of Trash Bags & Debris -->
+  <!-- Dark Blue Trash Bag -->
+  <path d="M 210 160 Q 190 100 250 85 Q 290 80 300 130 Z" fill="#1e3a8a"/>
+  <path d="M 225 120 Q 240 105 260 125" stroke="#3b82f6" stroke-width="3" fill="none" opacity="0.6"/>
+
+  <!-- Black Garbage Bag (Center) -->
+  <path d="M 270 150 Q 290 60 350 70 Q 390 100 370 160 Z" fill="#18181b"/>
+  <!-- Bag glossy highlights -->
+  <path d="M 310 90 Q 330 75 350 95" stroke="#52525b" stroke-width="3" fill="none"/>
+  <path d="M 295 115 Q 320 105 340 125" stroke="#52525b" stroke-width="2.5" fill="none"/>
+
+  <!-- White / Recycled Packaging box spilled over -->
+  <polygon points="340,110 410,130 395,170 330,145" fill="#e2e8f0"/>
+  <text x="370" y="145" fill="#64748b" font-size="10" font-family="sans-serif" font-weight="bold">BOX</text>
+
+  <!-- Crushed Plastic Soda Bottles & Cans -->
+  <rect x="260" y="70" width="16" height="30" rx="4" fill="#38bdf8" opacity="0.85" transform="rotate(-25 260 70)"/>
+  <circle cx="280" cy="140" r="12" fill="#ef4444"/>
+
+  <!-- Spilled trash bags on ground around base -->
+  <!-- White grocery bag on ground -->
+  <ellipse cx="170" cy="355" rx="35" ry="18" fill="#f8fafc"/>
+  <path d="M 155 345 Q 170 335 185 345" stroke="#cbd5e1" stroke-width="2" fill="none"/>
+  <!-- Crushed can & cardboard on floor -->
+  <rect x="385" y="348" width="22" height="12" rx="3" fill="#f59e0b" transform="rotate(15 385 348)"/>
+  <circle cx="430" cy="360" r="8" fill="#ef4444"/>
+  <circle cx="130" cy="360" r="6" fill="#3b82f6"/>
+
+  <!-- Wheels on base of bin -->
+  <circle cx="240" cy="355" r="15" fill="#0f172a"/>
+  <circle cx="240" cy="355" r="6" fill="#64748b"/>
+  <circle cx="360" cy="355" r="15" fill="#0f172a"/>
+  <circle cx="360" cy="355" r="6" fill="#64748b"/>
+</svg>

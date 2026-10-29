@@ -1,0 +1,95 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 360" width="100%" height="100%">
+  <defs>
+    <linearGradient id="skyGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#f5f7f2"/>
+      <stop offset="100%" stop-color="#e8eee2"/>
+    </linearGradient>
+    <linearGradient id="treeGrad1" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#4ade80"/>
+      <stop offset="100%" stop-color="#15803d"/>
+    </linearGradient>
+    <linearGradient id="treeGrad2" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#86efac"/>
+      <stop offset="100%" stop-color="#166534"/>
+    </linearGradient>
+    <linearGradient id="roadGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#94a3b8"/>
+      <stop offset="100%" stop-color="#64748b"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Sky background -->
+  <rect width="600" height="360" fill="url(#skyGrad)"/>
+
+  <!-- Distant City Skyline Silhouettes -->
+  <rect x="360" y="140" width="35" height="120" rx="3" fill="#cbd5e1" opacity="0.6"/>
+  <rect x="400" y="110" width="45" height="150" rx="3" fill="#cbd5e1" opacity="0.5"/>
+  <rect x="450" y="150" width="30" height="110" rx="3" fill="#cbd5e1" opacity="0.6"/>
+  <rect x="490" y="130" width="40" height="130" rx="3" fill="#cbd5e1" opacity="0.4"/>
+
+  <!-- Distant Soft Hills -->
+  <path d="M 0 250 Q 180 180 350 240 Q 480 200 600 245 L 600 360 L 0 360 Z" fill="#dcfce7" opacity="0.6"/>
+  <path d="M 0 270 Q 220 220 440 265 Q 530 250 600 270 L 600 360 L 0 360 Z" fill="#bbf7d0" opacity="0.7"/>
+
+  <!-- Suburban Buildings / Houses -->
+  <!-- Building 1 (Peach/Beige) -->
+  <rect x="180" y="195" width="85" height="75" rx="3" fill="#fed7aa"/>
+  <polygon points="175,195 222,165 270,195" fill="#ea580c" opacity="0.85"/>
+  <!-- Windows -->
+  <rect x="195" y="205" width="16" height="18" rx="2" fill="#ffffff"/>
+  <rect x="235" y="205" width="16" height="18" rx="2" fill="#ffffff"/>
+  <rect x="195" y="235" width="16" height="18" rx="2" fill="#ffffff"/>
+  <!-- Door -->
+  <rect x="235" y="240" width="16" height="30" rx="2" fill="#9a3412"/>
+
+  <!-- Building 2 (Warm Gray Modern Block) -->
+  <rect x="275" y="180" width="75" height="90" rx="4" fill="#e2e8f0"/>
+  <rect x="285" y="190" width="20" height="22" rx="2" fill="#38bdf8" opacity="0.8"/>
+  <rect x="315" y="190" width="20" height="22" rx="2" fill="#38bdf8" opacity="0.8"/>
+  <rect x="285" y="222" width="20" height="22" rx="2" fill="#38bdf8" opacity="0.8"/>
+  <rect x="315" y="222" width="20" height="22" rx="2" fill="#38bdf8" opacity="0.8"/>
+
+  <!-- Clean Asphalt Road Perspective -->
+  <polygon points="0,320 250,265 320,265 600,320 600,360 0,360" fill="url(#roadGrad)"/>
+  <!-- Road White Dash Markings -->
+  <line x1="285" y1="267" x2="285" y2="280" stroke="#f8fafc" stroke-width="2.5" stroke-dasharray="6 6"/>
+  <line x1="285" y1="290" x2="285" y2="315" stroke="#f8fafc" stroke-width="3.5" stroke-dasharray="10 8"/>
+  <line x1="285" y1="330" x2="285" y2="360" stroke="#f8fafc" stroke-width="4.5" stroke-dasharray="14 10"/>
+
+  <!-- Sidewalk curb -->
+  <path d="M 0 318 L 250 263 L 250 266 L 0 322 Z" fill="#cbd5e1"/>
+  <path d="M 320 263 L 600 318 L 600 322 L 320 266 Z" fill="#cbd5e1"/>
+
+  <!-- Street Grass Verge -->
+  <polygon points="0,290 250,263 0,320" fill="#86efac"/>
+  <polygon points="320,263 600,290 600,320" fill="#86efac"/>
+
+  <!-- Big Lush Trees in Foreground (Left & Right) -->
+  <!-- Left Tree 1 -->
+  <rect x="135" y="225" width="10" height="50" fill="#78350f" rx="3"/>
+  <ellipse cx="140" cy="205" rx="35" ry="40" fill="url(#treeGrad1)"/>
+  <ellipse cx="155" cy="190" rx="28" ry="32" fill="url(#treeGrad2)"/>
+  <ellipse cx="125" cy="195" rx="26" ry="30" fill="#22c55e"/>
+
+  <!-- Right Big Center Tree (Like in screenshot) -->
+  <rect x="420" y="210" width="14" height="70" fill="#78350f" rx="4"/>
+  <ellipse cx="427" cy="170" rx="55" ry="65" fill="url(#treeGrad1)"/>
+  <ellipse cx="400" cy="155" rx="42" ry="50" fill="url(#treeGrad2)"/>
+  <ellipse cx="450" cy="150" rx="45" ry="52" fill="#22c55e"/>
+  <ellipse cx="427" cy="125" rx="35" ry="40" fill="#86efac"/>
+
+  <!-- Right Tree 2 -->
+  <rect x="525" y="235" width="10" height="45" fill="#78350f" rx="3"/>
+  <ellipse cx="530" cy="210" rx="36" ry="42" fill="url(#treeGrad1)"/>
+  <ellipse cx="545" cy="195" rx="28" ry="32" fill="#22c55e"/>
+
+  <!-- Classic Curved Streetlamp Post with warm glow -->
+  <path d="M 480 280 L 480 180 Q 480 145 505 145" fill="none" stroke="#334155" stroke-width="4.5" stroke-linecap="round"/>
+  <!-- Lamp head fixture -->
+  <polygon points="495,145 515,145 510,155 500,155" fill="#1e293b"/>
+  <!-- Glowing bulb -->
+  <circle cx="505" cy="160" r="9" fill="#facc15"/>
+  <circle cx="505" cy="160" r="16" fill="#fef08a" opacity="0.45"/>
+  <path d="M 485 165 L 465 240 L 545 240 L 525 165 Z" fill="#fef9c3" opacity="0.25"/>
+
+</svg>

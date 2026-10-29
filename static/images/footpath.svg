@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 240" width="100%" height="100%">
+  <!-- Background -->
+  <rect width="400" height="240" fill="#f1f5f9"/>
+  <!-- Pavement / Footpath tiles -->
+  <rect x="50" y="70" width="300" height="150" fill="#cbd5e1" stroke="#94a3b8" stroke-width="2"/>
+  <line x1="150" y1="70" x2="150" y2="220" stroke="#94a3b8" stroke-width="2"/>
+  <line x1="250" y1="70" x2="250" y2="220" stroke="#94a3b8" stroke-width="2"/>
+  <line x1="50" y1="120" x2="350" y2="120" stroke="#94a3b8" stroke-width="2"/>
+  <line x1="50" y1="170" x2="350" y2="170" stroke="#94a3b8" stroke-width="2"/>
+  <!-- Encroachment / Obstruction / Construction Debris blocking path -->
+  <polygon points="120,200 170,120 220,130 260,205" fill="#d97706" opacity="0.9"/>
+  <polygon points="180,205 210,140 250,150 290,210" fill="#b45309"/>
+  <!-- Barricade / Blocked fence -->
+  <rect x="130" y="100" width="140" height="15" rx="3" fill="#ef4444"/>
+  <line x1="140" y1="100" x2="155" y2="115" stroke="#ffffff" stroke-width="6"/>
+  <line x1="170" y1="100" x2="185" y2="115" stroke="#ffffff" stroke-width="6"/>
+  <line x1="200" y1="100" x2="215" y2="115" stroke="#ffffff" stroke-width="6"/>
+  <line x1="230" y1="100" x2="245" y2="115" stroke="#ffffff" stroke-width="6"/>
+  <!-- Stand legs -->
+  <line x1="150" y1="115" x2="140" y2="155" stroke="#334155" stroke-width="5"/>
+  <line x1="250" y1="115" x2="260" y2="155" stroke="#334155" stroke-width="5"/>
+  <!-- Pedestrian with stop sign -->
+  <circle cx="90" cy="110" r="10" fill="#334155"/>
+  <line x1="90" y1="120" x2="90" y2="150" stroke="#334155" stroke-width="4"/>
+  <line x1="90" y1="150" x2="80" y2="180" stroke="#334155" stroke-width="4"/>
+  <line x1="90" y1="150" x2="100" y2="180" stroke="#334155" stroke-width="4"/>
+  <!-- Badge -->
+  <rect x="20" y="20" width="170" height="30" rx="6" fill="#ea580c" opacity="0.95"/>
+  <text x="105" y="40" fill="#ffffff" font-family="sans-serif" font-size="12" font-weight="bold" text-anchor="middle">🚫 BLOCKED FOOTPATH</text>
+</svg>

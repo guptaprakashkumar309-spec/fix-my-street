@@ -1,0 +1,18 @@
+{
+  "name": "FixMyStreet - Civic Issue & Resolution Tracker",
+  "short_name": "FixMyStreet",
+  "description": "Report neighborhood civic issues, track municipal team updates, and confirm local problems together.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#faf8f5",
+  "theme_color": "#164e3f",
+  "orientation": "portrait-primary",
+  "icons": [
+    {
+      "src": "/static/images/logo.svg",
+      "sizes": "192x192 512x512",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

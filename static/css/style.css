@@ -1,0 +1,205 @@
+/* FixMyStreet - Civic UI Style Matching Reference Design */
+
+@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Newsreader:ital,opsz,wght@0,6..72,500;0,6..72,700;1,6..72,600&display=swap');
+
+:root {
+  --fms-green-dark: #12382c;
+  --fms-green: #164e3f;
+  --fms-green-hover: #103b30;
+  --fms-green-light: #e8f5f0;
+  --fms-green-accent: #22c55e;
+  --fms-cream-bg: #faf8f5;
+  --fms-cream-card: #f5f2ea;
+  --fms-border: #e8e4db;
+  --fms-text-dark: #1c2826;
+  --fms-text-muted: #64746f;
+}
+
+body {
+  font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+  color: var(--fms-text-dark);
+  background-color: var(--fms-cream-bg);
+  -webkit-font-smoothing: antialiased;
+}
+
+.font-serif-heading {
+  font-family: 'Newsreader', Georgia, serif;
+}
+
+/* Category Filter Pills */
+.filter-pill {
+  padding: 0.5rem 1rem;
+  border-radius: 9999px;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  white-space: nowrap;
+  transition: all 0.15s ease-in-out;
+  cursor: pointer;
+  border: 1px solid #e2ddd5;
+  background-color: #ffffff;
+  color: #4b5563;
+}
+.filter-pill:hover {
+  background-color: #f3efe6;
+  color: #111827;
+}
+.filter-pill.active {
+  background-color: var(--fms-green);
+  border-color: var(--fms-green);
+  color: #ffffff;
+}
+
+/* Status Badges Matching Exact Screenshots */
+.badge-status-inspected {
+  background-color: #e0f2fe;
+  color: #0369a1;
+  border: 1px solid #bae6fd;
+}
+.badge-status-reported {
+  background-color: #fef3c7;
+  color: #92400e;
+  border: 1px solid #fde68a;
+}
+.badge-status-team_assigned {
+  background-color: #ede9fe;
+  color: #6d28d9;
+  border: 1px solid #ddd6fe;
+}
+.badge-status-in_progress {
+  background-color: #e0f2fe;
+  color: #0284c7;
+  border: 1px solid #bae6fd;
+}
+.badge-status-resolved {
+  background-color: #dcfce7;
+  color: #15803d;
+  border: 1px solid #bbf7d0;
+}
+
+/* Report List Item */
+.report-list-item {
+  transition: all 0.15s ease-in-out;
+  cursor: pointer;
+  border: 1px solid #e7e3da;
+  background-color: #ffffff;
+}
+.report-list-item:hover {
+  border-color: #164e3f;
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px -2px rgba(22, 78, 63, 0.08);
+}
+.report-list-item.selected {
+  border-color: #164e3f;
+  background-color: #f4f8f6;
+  box-shadow: 0 0 0 1px #164e3f;
+}
+
+/* Big Green Action Buttons */
+.btn-fms-primary {
+  background-color: var(--fms-green);
+  color: #ffffff;
+  transition: all 0.15s ease-in-out;
+}
+.btn-fms-primary:hover {
+  background-color: var(--fms-green-hover);
+}
+
+.btn-confirm-green {
+  background-color: #164e3f;
+  color: #ffffff;
+  transition: all 0.15s ease;
+}
+.btn-confirm-green:hover {
+  background-color: #0e3d2f;
+}
+.btn-confirm-green.confirmed {
+  background-color: #059669 !important;
+}
+
+/* Timeline Stylings */
+.fms-timeline-step {
+  position: relative;
+  padding-left: 2rem;
+  padding-bottom: 1.25rem;
+}
+.fms-timeline-step::before {
+  content: '';
+  position: absolute;
+  left: 0.625rem;
+  top: 1.25rem;
+  bottom: 0;
+  width: 2px;
+  background-color: #e5e7eb;
+}
+.fms-timeline-step:last-child::before {
+  display: none;
+}
+.fms-timeline-dot {
+  position: absolute;
+  left: 0.25rem;
+  top: 0.125rem;
+  width: 1rem;
+  height: 1rem;
+  border-radius: 9999px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.625rem;
+  color: white;
+}
+
+/* Leaflet Map in Screenshot */
+#leaflet-map {
+  width: 100%;
+  height: 100%;
+  min-height: 520px;
+  border-radius: 0.75rem;
+  z-index: 10;
+}
+#picker-map {
+  width: 100%;
+  height: 220px;
+  border-radius: 0.5rem;
+  z-index: 10;
+}
+
+/* Custom Marker Pins matching screenshot */
+.map-pin-badge {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  color: white;
+  font-size: 13px;
+  box-shadow: 0 4px 8px rgba(0, 0, 0, 0.25);
+  border: 2px solid #ffffff;
+}
+.pin-orange { background-color: #f59e0b; }
+.pin-green { background-color: #10b981; }
+.pin-blue { background-color: #0284c7; }
+.pin-wrench { background-color: #0284c7; }
+.pin-alert { background-color: #f59e0b; }
+
+/* Modal Backdrop */
+.modal-backdrop {
+  background-color: rgba(18, 56, 44, 0.6);
+  backdrop-filter: blur(4px);
+}
+
+/* Custom Scrollbar */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: #f1ede4;
+}
+::-webkit-scrollbar-thumb {
+  background: #d4cec4;
+  border-radius: 4px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #b5ad9f;
+}

@@ -1,0 +1,832 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>FixMyStreet | Community Civic Issue & Progress Platform</title>
+
+  <!-- PWA Manifest & Android Meta Tags -->
+  <link rel="manifest" href="/manifest.json">
+  <meta name="theme-color" content="#164e3f">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <link rel="icon" type="image/svg+xml" href="/static/images/logo.svg">
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- FontAwesome 6 -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+  <!-- Leaflet CSS & JS -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <!-- Custom Styling -->
+  <link rel="stylesheet" href="/static/css/style.css">
+</head>
+<body class="min-h-screen flex flex-col antialiased bg-[#faf8f5]">
+
+  <!-- PROMINENT ANDROID APP INSTALLATION BANNER -->
+  <div id="android-pwa-banner" class="bg-[#12382c] text-white px-4 py-2 text-xs flex items-center justify-between shadow-sm z-50">
+    <div class="max-w-7xl mx-auto flex items-center justify-between w-full gap-3">
+      <div class="flex items-center gap-2">
+        <span class="w-6 h-6 rounded-md bg-emerald-500/20 text-emerald-300 flex items-center justify-center text-sm">
+          <i class="fa-brands fa-android"></i>
+        </span>
+        <span>
+          <strong>FixMyStreet Android App Available:</strong> Install directly on your mobile device for 1-tap instant camera reporting & GPS navigation!
+        </span>
+      </div>
+      <div class="flex items-center gap-2 flex-shrink-0">
+        <button onclick="installAndroidApp()" class="px-3 py-1 bg-emerald-500 hover:bg-emerald-600 text-slate-950 font-bold rounded-lg shadow-xs transition flex items-center gap-1.5">
+          <i class="fa-solid fa-download"></i>
+          <span>Install Android App</span>
+        </button>
+        <button onclick="document.getElementById('android-pwa-banner').classList.add('hidden')" class="text-slate-400 hover:text-white text-sm px-1">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- TOP HEADER -->
+  <header class="bg-white border-b border-[#e8e4db] sticky top-0 z-40 shadow-xs">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
+      
+      <!-- Brand Logo + Civic Tag -->
+      <div class="flex items-center gap-2.5 flex-shrink-0">
+        <a href="/" class="flex items-center gap-2">
+          <img src="/static/images/logo.svg" alt="FixMyStreet" class="w-8 h-8">
+          <span class="text-xl font-extrabold tracking-tight text-[#164e3f]">FixMy<span class="text-slate-900">Street</span></span>
+        </a>
+        <span class="text-xs bg-emerald-100/70 text-emerald-800 px-2 py-0.5 rounded-full font-semibold border border-emerald-300 hidden xl:inline-flex items-center gap-1">
+          <i class="fa-solid fa-location-dot text-[10px]"></i> Civic Portal
+        </span>
+      </div>
+
+      <!-- Desktop Navigation Links (Balanced Gap, Centered) -->
+      <nav class="hidden lg:flex items-center gap-6 text-sm font-semibold text-slate-700">
+        <a href="/" class="text-[#164e3f] border-b-2 border-[#164e3f] pb-0.5 font-bold">Home</a>
+        <button onclick="openNewReportModal()" class="hover:text-[#164e3f] transition whitespace-nowrap">Report Problem</button>
+        <button onclick="document.getElementById('recent-section').scrollIntoView({behavior:'smooth'})" class="hover:text-[#164e3f] transition whitespace-nowrap">Live Tracker</button>
+        <span id="dynamic-nav-role-link" class="flex items-center gap-3">
+          <!-- Populated dynamically based on user role -->
+        </span>
+        <button onclick="openModal('walkthrough-modal')" class="hover:text-[#164e3f] transition whitespace-nowrap">Demo Guide</button>
+      </nav>
+
+      <!-- Right Controls: Search, Android App, Role Pill & Mobile Hamburger -->
+      <div class="flex items-center gap-2 sm:gap-3 flex-shrink-0">
+        
+        <button onclick="document.getElementById('map-search-input')?.focus()" title="Search Map" class="text-slate-500 hover:text-slate-800 p-2 rounded-lg text-sm transition">
+          <i class="fa-solid fa-magnifying-glass"></i>
+        </button>
+
+        <!-- Dedicated Android App Button -->
+        <button onclick="installAndroidApp()" class="flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold rounded-lg bg-emerald-50 text-emerald-800 border border-emerald-300 hover:bg-emerald-100 transition shadow-xs">
+          <i class="fa-brands fa-android text-sm text-emerald-600"></i>
+          <span class="hidden sm:inline">Android App</span>
+        </button>
+
+        <!-- User Profile / Auth Component Container -->
+        <div id="user-profile-header-container">
+          <!-- Populated dynamically by JavaScript -->
+        </div>
+
+        <!-- Mobile Hamburger Button -->
+        <button onclick="toggleMobileNav()" class="lg:hidden p-2 text-slate-600 hover:text-slate-900 rounded-lg border border-slate-200 transition focus:outline-none" aria-label="Toggle navigation">
+          <i class="fa-solid fa-bars text-base" id="mobile-hamburger-icon"></i>
+        </button>
+
+      </div>
+
+    </div>
+
+    <!-- MOBILE RESPONSIVE NAVIGATION DRAWER (Balanced, No Overlapping) -->
+    <div id="mobile-nav-drawer" class="lg:hidden hidden bg-white border-t border-[#e8e4db] px-4 py-4 space-y-2.5 shadow-lg">
+      <a href="/" class="flex items-center gap-3 px-3 py-2.5 rounded-xl font-bold text-sm text-[#164e3f] bg-emerald-50/80 border border-emerald-200">
+        <i class="fa-solid fa-house w-5 text-emerald-700"></i>
+        <span>Home (Live Community Map)</span>
+      </a>
+      <button onclick="openNewReportModal(); toggleMobileNav();" class="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl font-semibold text-sm text-slate-700 hover:bg-slate-50 transition text-left">
+        <i class="fa-solid fa-circle-plus w-5 text-[#164e3f]"></i>
+        <span>Report a Civic Problem</span>
+      </button>
+      <a href="/citizen-dashboard" class="flex items-center gap-3 px-3 py-2.5 rounded-xl font-semibold text-sm text-slate-700 hover:bg-slate-50 transition">
+        <i class="fa-solid fa-user-check w-5 text-emerald-600"></i>
+        <span>Citizen Dashboard</span>
+      </a>
+      <a href="/department-dashboard" class="flex items-center gap-3 px-3 py-2.5 rounded-xl font-semibold text-sm text-slate-700 hover:bg-slate-50 transition">
+        <i class="fa-solid fa-shield-halved w-5 text-amber-600"></i>
+        <span>Department Officer Dashboard</span>
+      </a>
+      <a href="/admin-dashboard" class="flex items-center gap-3 px-3 py-2.5 rounded-xl font-semibold text-sm text-slate-700 hover:bg-slate-50 transition">
+        <i class="fa-solid fa-crown w-5 text-indigo-600"></i>
+        <span>Municipal Admin Dashboard</span>
+      </a>
+      <div class="pt-2 border-t border-slate-200 flex items-center justify-between text-xs">
+        <button onclick="openAuthModal(); toggleMobileNav();" class="font-bold text-[#164e3f] hover:underline flex items-center gap-1.5">
+          <i class="fa-solid fa-user-gear"></i> Switch User / Role
+        </button>
+        <button onclick="openModal('walkthrough-modal'); toggleMobileNav();" class="text-slate-500 hover:text-slate-800">
+          Demo Guide
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- HERO SECTION -->
+  <section class="border-b border-[#e8e4db] py-8 sm:py-10 bg-[#faf8f5]">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+        
+        <!-- Left Hero Column -->
+        <div class="lg:col-span-6 flex flex-col justify-between">
+          <div>
+            <h1 class="text-4xl sm:text-5xl font-black text-slate-900 tracking-tight leading-[1.15]">
+              See a problem?<br>Track the fix.
+            </h1>
+            <p class="text-sm sm:text-base text-slate-600 mt-4 leading-relaxed max-w-xl">
+              Report neighborhood problems, get them confirmed by your community, and track updates from the responsible municipal team — all in one place.
+            </p>
+
+            <!-- Action buttons (Balanced Gaps) -->
+            <div class="mt-6 flex flex-wrap items-center gap-2.5 sm:gap-3">
+              <a href="/citizen-dashboard" class="px-3.5 py-3 rounded-xl border border-emerald-300 bg-emerald-50 text-emerald-950 hover:bg-emerald-100 text-xs sm:text-sm font-bold transition flex items-center gap-1.5 shadow-xs">
+                <i class="fa-solid fa-user-check text-emerald-700"></i>
+                <span>Citizen Dashboard</span>
+              </a>
+
+              <a href="/department-dashboard" class="px-3.5 py-3 rounded-xl border border-slate-700 bg-slate-900 text-white hover:bg-slate-800 text-xs sm:text-sm font-bold transition flex items-center gap-1.5 shadow-xs">
+                <i class="fa-solid fa-shield-halved text-emerald-400"></i>
+                <span>Officer Dashboard</span>
+              </a>
+
+              <a href="/admin-dashboard" class="px-3.5 py-3 rounded-xl border border-indigo-200 bg-indigo-50 text-indigo-900 hover:bg-indigo-100 text-xs sm:text-sm font-bold transition flex items-center gap-1.5 shadow-xs">
+                <i class="fa-solid fa-crown text-amber-500"></i>
+                <span>Admin Console</span>
+              </a>
+
+              <button onclick="openNewReportModal()" class="btn-fms-primary px-4 py-3 rounded-xl font-bold text-xs sm:text-sm flex items-center gap-2 shadow-xs">
+                <i class="fa-solid fa-circle-plus text-base"></i>
+                <span>Report Problem</span>
+              </button>
+              
+              <button onclick="fillSamplePotholeDemo(); openNewReportModal();" class="px-3.5 py-3 rounded-xl border border-[#cbd5e1] bg-white text-slate-700 hover:bg-slate-50 text-xs sm:text-sm font-semibold transition flex items-center gap-1.5">
+                <i class="fa-solid fa-bolt text-amber-500"></i>
+                <span>1-Click Test</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Subtle Street Illustration -->
+          <div class="mt-8 rounded-2xl overflow-hidden border border-[#e8e4db] bg-white shadow-xs max-h-48">
+            <img src="/static/images/hero-illustration.svg" alt="Neighborhood Street Illustration" class="w-full h-48 object-cover">
+          </div>
+        </div>
+
+        <!-- Right Hero Column: 3 Metric Cards + How it works -->
+        <div class="lg:col-span-6 bg-white rounded-2xl border border-[#e8e4db] p-6 shadow-xs flex flex-col justify-between">
+          
+          <!-- 3 Stats Cards -->
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div class="bg-[#faf8f5] rounded-xl p-3.5 border border-[#ece8df]">
+              <div class="w-8 h-8 rounded-lg bg-emerald-100/70 text-emerald-800 flex items-center justify-center text-sm mb-2">
+                <i class="fa-regular fa-file-lines"></i>
+              </div>
+              <div class="text-xl font-black text-slate-900">12,480</div>
+              <div class="text-xs font-semibold text-slate-700 mt-0.5">Problems reported</div>
+              <div class="text-[11px] text-slate-400">Total citizen tickets</div>
+            </div>
+
+            <div class="bg-[#faf8f5] rounded-xl p-3.5 border border-[#ece8df]">
+              <div class="w-8 h-8 rounded-lg bg-amber-100/70 text-amber-800 flex items-center justify-center text-sm mb-2">
+                <i class="fa-solid fa-users"></i>
+              </div>
+              <div class="text-xl font-black text-slate-900">8,320</div>
+              <div class="text-xs font-semibold text-slate-700 mt-0.5">Confirmed by neighbors</div>
+              <div class="text-[11px] text-slate-400">Community upvotes</div>
+            </div>
+
+            <div class="bg-[#faf8f5] rounded-xl p-3.5 border border-[#ece8df]">
+              <div class="w-8 h-8 rounded-lg bg-sky-100/70 text-sky-800 flex items-center justify-center text-sm mb-2">
+                <i class="fa-solid fa-wrench"></i>
+              </div>
+              <div class="text-xl font-black text-slate-900">6,910</div>
+              <div class="text-xs font-semibold text-slate-700 mt-0.5">Fixed or in progress</div>
+              <div class="text-[11px] text-slate-400">Active municipal fixes</div>
+            </div>
+          </div>
+
+          <!-- How It Works Section -->
+          <div class="mt-6 pt-5 border-t border-[#ece8df]">
+            <div class="flex items-center justify-between mb-4">
+              <h3 class="text-xs font-bold uppercase tracking-wider text-slate-700">
+                How It Works • End-to-End Civic Redressal
+              </h3>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 relative">
+              <div class="flex items-start gap-2.5">
+                <span class="w-6 h-6 rounded-full bg-[#166534] text-white text-xs font-bold flex items-center justify-center flex-shrink-0 mt-0.5">1</span>
+                <div>
+                  <h4 class="text-xs font-bold text-slate-900">1. Report problem</h4>
+                  <p class="text-[11px] text-slate-500 mt-0.5 leading-tight">Add photo, location, and issue details in seconds.</p>
+                </div>
+              </div>
+
+              <div class="flex items-start gap-2.5">
+                <span class="w-6 h-6 rounded-full bg-[#ca8a04] text-white text-xs font-bold flex items-center justify-center flex-shrink-0 mt-0.5">2</span>
+                <div>
+                  <h4 class="text-xs font-bold text-slate-900">2. Neighbors confirm</h4>
+                  <p class="text-[11px] text-slate-500 mt-0.5 leading-tight">People nearby confirm it's a real issue to boost priority.</p>
+                </div>
+              </div>
+
+              <div class="flex items-start gap-2.5">
+                <span class="w-6 h-6 rounded-full bg-[#0284c7] text-white text-xs font-bold flex items-center justify-center flex-shrink-0 mt-0.5">3</span>
+                <div>
+                  <h4 class="text-xs font-bold text-slate-900">3. Team updates</h4>
+                  <p class="text-[11px] text-slate-500 mt-0.5 leading-tight">Responsible squads inspect and post progress till fixed.</p>
+                </div>
+              </div>
+            </div>
+          </div>
+
+        </div>
+
+      </div>
+    </div>
+  </section>
+
+  <!-- PILOT DEMO BANNER -->
+  <div id="pilot-alert-banner" class="bg-[#fef9c3] border-b border-[#fde047] px-4 py-2.5 text-xs text-[#854d0e]">
+    <div class="max-w-7xl mx-auto flex items-center justify-between gap-3">
+      <div class="flex items-center gap-2">
+        <i class="fa-solid fa-circle-info text-amber-600 text-sm flex-shrink-0"></i>
+        <span>
+          <strong>Pilot Demo Notice:</strong> FixMyStreet is an independent civic-tech platform demonstration. Municipal department connections shown here are part of a pilot simulation.
+        </span>
+      </div>
+      <div class="flex items-center gap-3 flex-shrink-0">
+        <button onclick="resetDemoData()" class="text-xs font-bold underline hover:text-[#713f12]">Reset Demo Data</button>
+        <button onclick="document.getElementById('pilot-alert-banner').remove()" class="text-slate-400 hover:text-slate-700 text-sm">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- RECENT REPORTS SECTION -->
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 flex-1 w-full" id="recent-section">
+    
+    <!-- Title & View All Header -->
+    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mb-4">
+      <div class="flex items-baseline gap-2">
+        <h2 class="text-xl sm:text-2xl font-black text-slate-900 tracking-tight">
+          Recent reports in your neighborhood
+        </h2>
+        <span class="text-xs text-slate-400 hidden sm:inline">Active Community Issues</span>
+      </div>
+      <button onclick="setCategoryFilter('all')" class="text-xs font-bold text-[#164e3f] hover:underline flex items-center gap-1">
+        View all reports →
+      </button>
+    </div>
+
+    <!-- Category Filter Pills -->
+    <div class="flex items-center gap-2 overflow-x-auto pb-3 mb-6 scrollbar-none">
+      <button onclick="setCategoryFilter('all')" data-cat="all" class="filter-pill active">All</button>
+      <button onclick="setCategoryFilter('pothole')" data-cat="pothole" class="filter-pill">Roads & Footpaths</button>
+      <button onclick="setCategoryFilter('streetlight')" data-cat="streetlight" class="filter-pill">Street Lights</button>
+      <button onclick="setCategoryFilter('water')" data-cat="water" class="filter-pill">Water Supply</button>
+      <button onclick="setCategoryFilter('garbage')" data-cat="garbage" class="filter-pill">Garbage</button>
+      <button onclick="setCategoryFilter('footpath')" data-cat="footpath" class="filter-pill">Parks & Public Spaces</button>
+      <button onclick="setCategoryFilter('other')" data-cat="other" class="filter-pill">Others</button>
+    </div>
+
+    <!-- 3-COLUMN MAIN INTERACTIVE WORKSPACE -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+      
+      <!-- COLUMN 1: INTERACTIVE MAP (4 cols) -->
+      <div class="lg:col-span-4 bg-white rounded-2xl border border-[#e8e4db] p-3 shadow-xs relative flex flex-col h-[600px]">
+        
+        <!-- Search bar inside map overlay -->
+        <div class="absolute top-5 left-5 right-5 z-20 space-y-2">
+          <form onsubmit="event.preventDefault(); searchIndianLocation(document.getElementById('map-search-input').value);" class="relative shadow-md rounded-xl flex items-center bg-white/95 backdrop-blur-sm border border-slate-200">
+            <i class="fa-solid fa-magnifying-glass pl-3 text-slate-400 text-xs"></i>
+            <input type="text" id="map-search-input" placeholder="Search any City, Area, Street, or Pincode in India..." class="w-full px-2.5 py-2.5 text-xs font-medium bg-transparent focus:outline-none">
+            <button type="submit" class="px-3 py-1.5 mr-1 bg-[#164e3f] hover:bg-[#103b30] text-white text-xs font-bold rounded-lg shadow-xs transition whitespace-nowrap">
+              Search
+            </button>
+            <button type="button" onclick="locateUser()" title="My Current Location (GPS)" class="p-2 mr-1 text-slate-500 hover:text-blue-600 text-xs">
+              <i class="fa-solid fa-crosshairs"></i>
+            </button>
+          </form>
+
+          <!-- Quick map layer & location buttons -->
+          <div class="flex items-center justify-between text-[11px]">
+            <button type="button" onclick="locateUser()" class="px-2.5 py-1 bg-white/90 hover:bg-white text-slate-800 font-semibold rounded-lg shadow-xs border border-slate-200 backdrop-blur-sm flex items-center gap-1.5 transition">
+              <i class="fa-solid fa-location-crosshairs text-blue-600"></i>
+              <span>My Location</span>
+            </button>
+            <button type="button" id="btn-map-layer-toggle" onclick="toggleMapLayer()" class="px-2.5 py-1 bg-white/90 hover:bg-white text-slate-800 font-semibold rounded-lg shadow-xs border border-slate-200 backdrop-blur-sm flex items-center gap-1.5 transition">
+              <i class="fa-solid fa-satellite text-emerald-600"></i>
+              <span>Satellite View</span>
+            </button>
+          </div>
+        </div>
+
+        <div id="leaflet-map" class="flex-1 rounded-xl"></div>
+      </div>
+
+      <!-- COLUMN 2: RECENT REPORTS LIST (4 cols) -->
+      <div class="lg:col-span-4 h-[600px] overflow-y-auto pr-1 space-y-3" id="recent-reports-list">
+        <!-- Injected dynamically by JavaScript -->
+      </div>
+
+      <!-- COLUMN 3: SELECTED REPORT DETAIL (4 cols) -->
+      <div class="lg:col-span-4" id="selected-report-card">
+        <!-- Injected dynamically by JavaScript -->
+      </div>
+
+    </div>
+
+  </main>
+
+  <!-- MODAL: REPORT A PROBLEM -->
+  <div id="new-report-modal" class="fixed inset-0 z-50 flex items-center justify-center p-4 modal-backdrop hidden">
+    <div class="bg-white rounded-2xl max-w-xl w-full max-h-[92vh] overflow-y-auto p-6 shadow-2xl relative border border-[#e8e4db]">
+      <div class="flex items-center justify-between border-b border-slate-200 pb-3 mb-4">
+        <div>
+          <h2 class="text-lg font-bold text-slate-900">Report a Civic Problem</h2>
+          <p class="text-xs text-slate-500">Provide details so neighbors can verify and municipal teams can inspect.</p>
+        </div>
+        <button onclick="closeModal('new-report-modal')" class="text-slate-400 hover:text-slate-600 text-xl p-1">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+
+      <div class="mb-4 bg-[#f4f8f6] border border-[#bae6fd] rounded-xl p-2.5 flex items-center justify-between">
+        <span class="text-xs text-[#164e3f] font-semibold">Hackathon 1-click test:</span>
+        <button type="button" onclick="fillSamplePotholeDemo()" class="px-3 py-1 text-xs font-bold bg-[#164e3f] text-white rounded-lg shadow-xs hover:bg-[#103b30] transition">
+          <i class="fa-solid fa-bolt mr-1 text-amber-300"></i> Autofill Sample Pothole
+        </button>
+      </div>
+
+      <form id="new-report-form" enctype="multipart/form-data" class="space-y-3.5">
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">Issue Title *</label>
+          <input type="text" id="report-title-input" name="title" required placeholder="e.g. Large pothole on Station Road near Junction" class="w-full text-xs p-2.5 rounded-lg border border-slate-300 focus:ring-2 focus:ring-[#164e3f]">
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Category *</label>
+            <select id="report-category-select" name="category" required class="w-full text-xs p-2.5 rounded-lg border border-slate-300 focus:ring-2 focus:ring-[#164e3f] bg-white">
+              <option value="pothole">Roads & Footpaths (Pothole)</option>
+              <option value="streetlight">Street Lights (Dark Pole)</option>
+              <option value="water">Water Supply (Pipeline Leak)</option>
+              <option value="garbage">Garbage (Overflowing Dump)</option>
+              <option value="footpath">Parks & Public Spaces</option>
+              <option value="other">Others</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Ward / Area *</label>
+            <input type="text" id="report-ward-input" name="ward" placeholder="e.g. Station Area, Ward 12, Mathura" class="w-full text-xs p-2.5 rounded-lg border border-slate-300 focus:ring-2 focus:ring-[#164e3f]">
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">Street Address & Landmark *</label>
+          <input type="text" id="report-street-input" name="street_address" required placeholder="e.g. Station Road, Dholi Pyau" class="w-full text-xs p-2.5 rounded-lg border border-slate-300 focus:ring-2 focus:ring-[#164e3f]">
+        </div>
+
+        <div>
+          <div class="flex items-center justify-between mb-1">
+            <label class="block text-xs font-bold text-slate-700">Detailed Description *</label>
+            <button type="button" id="btn-voice-report" onclick="toggleVoiceSpeechRecognition()" class="text-xs text-emerald-700 bg-emerald-50 hover:bg-emerald-100 px-2 py-0.5 rounded border border-emerald-200 flex items-center gap-1 transition shadow-xs" title="Speak in English or Hindi to auto-type description">
+              <i class="fa-solid fa-microphone text-emerald-600"></i>
+              <span>Voice Type</span>
+            </button>
+          </div>
+          <textarea id="report-desc-input" name="description" rows="3" required placeholder="Describe the hazard in detail (or click 'Voice Type' to speak)..." class="w-full text-xs p-2.5 rounded-lg border border-slate-300 focus:ring-2 focus:ring-[#164e3f]"></textarea>
+        </div>
+
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">Photo Evidence (Optional)</label>
+          <input type="file" id="report-photo-input" name="photo" accept="image/*" class="w-full text-xs text-slate-500 file:mr-3 file:py-1.5 file:px-3 file:rounded-md file:border-0 file:text-xs file:font-semibold file:bg-emerald-50 file:text-emerald-700 hover:file:bg-emerald-100">
+          <img id="photo-preview" src="#" alt="Preview" class="mt-2 h-24 object-cover rounded-lg border border-slate-200 hidden">
+        </div>
+
+        <div>
+          <div class="flex items-center justify-between mb-1">
+            <label class="text-xs font-bold text-slate-700">Map Location Pin:</label>
+            <button type="button" id="btn-locate-me" onclick="locateUser()" class="text-xs text-[#164e3f] font-semibold hover:underline flex items-center gap-1">
+              <i class="fa-solid fa-crosshairs"></i> Use Current GPS
+            </button>
+          </div>
+          <div id="picker-map"></div>
+          <div id="detected-address-badge" class="mt-1 text-[11px] font-medium text-emerald-800 bg-emerald-50 px-2 py-1 rounded border border-emerald-200"></div>
+          <div class="mt-1 flex items-center justify-between text-[11px] text-slate-500">
+            <span>Coordinates: <strong id="display-coordinates" class="font-mono text-slate-700">27.4980, 77.6820</strong></span>
+            <span>(Drag marker or click anywhere in India)</span>
+          </div>
+          <input type="hidden" id="input-lat" name="lat" value="27.4980">
+          <input type="hidden" id="input-lng" name="lng" value="77.6820">
+        </div>
+
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">Reporter Name</label>
+          <input type="text" id="report-name-input" name="reporter_name" placeholder="Resident Name" class="w-full text-xs p-2.5 rounded-lg border border-slate-300 focus:ring-2 focus:ring-[#164e3f]">
+        </div>
+
+        <div class="pt-3 border-t border-slate-200 flex items-center justify-end gap-3">
+          <button type="button" onclick="closeModal('new-report-modal')" class="px-4 py-2 text-xs font-semibold text-slate-600 hover:text-slate-800">Cancel</button>
+          <button type="submit" id="btn-submit-report" class="btn-fms-primary px-5 py-2.5 text-xs font-bold rounded-xl shadow-xs">
+            Submit Problem
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: ANDROID APP INSTALL GUIDE -->
+  <div id="android-install-modal" class="fixed inset-0 z-50 flex items-center justify-center p-4 modal-backdrop hidden">
+    <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl relative border border-[#e8e4db]">
+      <div class="flex items-center justify-between border-b border-slate-200 pb-3 mb-4">
+        <div class="flex items-center gap-2">
+          <span class="w-9 h-9 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center text-lg font-bold">
+            <i class="fa-brands fa-android"></i>
+          </span>
+          <div>
+            <h2 class="text-base font-bold text-slate-900">Install Android App</h2>
+            <p class="text-xs text-slate-500">Full-screen progressive app for Android phones</p>
+          </div>
+        </div>
+        <button onclick="closeModal('android-install-modal')" class="text-slate-400 hover:text-slate-600 text-xl p-1">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+
+      <div class="space-y-4 text-xs">
+        <div class="p-4 bg-emerald-50 border border-emerald-200 rounded-xl text-center space-y-2">
+          <i class="fa-solid fa-mobile-screen-button text-3xl text-emerald-700"></i>
+          <h4 class="font-bold text-emerald-950 text-sm">Instant Android PWA App</h4>
+          <p class="text-emerald-800 text-xs">
+            Installs directly onto your Android Home Screen with zero Play Store wait time!
+          </p>
+          <button onclick="installAndroidApp()" class="w-full py-2.5 px-4 bg-[#164e3f] hover:bg-[#103b30] text-white font-bold rounded-xl shadow-xs transition flex items-center justify-center gap-2">
+            <i class="fa-brands fa-android text-base"></i>
+            <span>Add to Android Home Screen</span>
+          </button>
+        </div>
+
+        <div>
+          <h4 class="font-bold text-slate-800 text-xs mb-2">How to install on Android Chrome:</h4>
+          <ol class="space-y-2 text-[11px] text-slate-600">
+            <li class="flex items-start gap-2">
+              <span class="font-bold text-slate-900">1.</span>
+              <span>Open this link in <strong>Chrome</strong> on your Android phone.</span>
+            </li>
+            <li class="flex items-start gap-2">
+              <span class="font-bold text-slate-900">2.</span>
+              <span>Tap the <strong>three dots (⋮)</strong> at the top right of your browser.</span>
+            </li>
+            <li class="flex items-start gap-2">
+              <span class="font-bold text-slate-900">3.</span>
+              <span>Select <strong>"Install app"</strong> or <strong>"Add to Home screen"</strong>.</span>
+            </li>
+            <li class="flex items-start gap-2">
+              <span class="font-bold text-slate-900">4.</span>
+              <span>Launch from your app drawer with native camera and GPS integration!</span>
+            </li>
+          </ol>
+        </div>
+      </div>
+
+      <div class="mt-4 pt-3 border-t border-slate-200 text-right">
+        <button onclick="closeModal('android-install-modal')" class="px-4 py-2 text-xs font-semibold text-slate-600">
+          Close
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: CITIZEN, OFFICER & ADMIN AUTHENTICATION -->
+  <div id="auth-modal" class="fixed inset-0 z-50 flex items-center justify-center p-4 modal-backdrop hidden">
+    <div class="bg-white rounded-2xl max-w-lg w-full max-h-[92vh] overflow-y-auto p-6 shadow-2xl relative border border-[#e8e4db]">
+      <div class="flex items-center justify-between border-b border-slate-200 pb-3 mb-4">
+        <div>
+          <h2 class="text-base font-bold text-slate-900">Sign In to FixMyStreet</h2>
+          <p class="text-xs text-slate-500">Role-based login for Citizens, Department Officers, and Municipal Admins</p>
+        </div>
+        <button onclick="closeModal('auth-modal')" class="text-slate-400 hover:text-slate-600 text-xl p-1">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+
+      <!-- Auth Tabs: Sign In vs. Register New Citizen -->
+      <div class="flex border-b border-slate-200 mb-4 gap-4 text-xs font-bold">
+        <button type="button" onclick="switchAuthTab('login')" id="auth-tab-btn-login" class="pb-2 border-b-2 border-[#164e3f] text-[#164e3f]">
+          <i class="fa-solid fa-right-to-bracket mr-1"></i> Sign In (Existing ID)
+        </button>
+        <button type="button" onclick="switchAuthTab('register')" id="auth-tab-btn-register" class="pb-2 border-b-2 border-transparent text-slate-400 hover:text-slate-700">
+          <i class="fa-solid fa-user-plus mr-1"></i> New Citizen Register
+        </button>
+      </div>
+
+      <!-- TAB 1: SIGN IN CONTENT -->
+      <div id="auth-tab-login-content" class="space-y-4">
+        
+        <!-- 3 Role Presets: Citizen, Officer, Admin -->
+        <div class="p-3.5 bg-slate-50 border border-slate-200 rounded-xl space-y-2">
+          <div class="flex items-center justify-between">
+            <span class="text-[11px] font-bold text-slate-700 uppercase tracking-wider">Select Role to Auto-Fill Credentials:</span>
+            <span class="text-[10px] text-slate-500 font-medium">Or type below</span>
+          </div>
+          
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+            <!-- 1. Citizen -->
+            <button type="button" onclick="selectRolePreset('citizen', 'rohan@citizen.in', 'pass123')" class="p-2.5 rounded-lg border border-emerald-300 bg-white hover:bg-emerald-50 text-left transition flex flex-col justify-between group">
+              <div class="flex items-center gap-1.5 text-xs font-bold text-emerald-800">
+                <i class="fa-solid fa-user text-emerald-600"></i>
+                <span>Citizen</span>
+              </div>
+              <div class="text-[11px] text-slate-600 font-mono mt-1">rohan@citizen.in</div>
+              <div class="text-[10px] text-slate-400">Pass: pass123</div>
+            </button>
+
+            <!-- 2. Department Officer -->
+            <button type="button" onclick="selectRolePreset('officer', 'pwd.officer@civic.gov.in', 'pass123')" class="p-2.5 rounded-lg border border-amber-300 bg-white hover:bg-amber-50 text-left transition flex flex-col justify-between group">
+              <div class="flex items-center gap-1.5 text-xs font-bold text-amber-800">
+                <i class="fa-solid fa-shield-halved text-amber-600"></i>
+                <span>Officer (PWD)</span>
+              </div>
+              <div class="text-[11px] text-slate-600 font-mono mt-1 truncate">pwd.officer@civic...</div>
+              <div class="text-[10px] text-slate-400">Pass: pass123</div>
+            </button>
+
+            <!-- 3. Admin -->
+            <button type="button" onclick="selectRolePreset('admin', 'admin@fixmystreet.gov.in', 'admin123')" class="p-2.5 rounded-lg border border-indigo-300 bg-white hover:bg-indigo-50 text-left transition flex flex-col justify-between group">
+              <div class="flex items-center gap-1.5 text-xs font-bold text-indigo-900">
+                <i class="fa-solid fa-crown text-amber-500"></i>
+                <span>Admin HQ</span>
+              </div>
+              <div class="text-[11px] text-slate-600 font-mono mt-1 truncate">admin@fixmystreet...</div>
+              <div class="text-[10px] text-slate-400">Pass: admin123</div>
+            </button>
+          </div>
+
+          <!-- Role Access Scope Notice -->
+          <div id="role-scope-notice" class="text-[11px] text-slate-600 bg-white p-2 rounded-lg border border-slate-200 mt-2">
+            <strong>Citizen Access:</strong> Report civic problems, confirm neighbor tickets (+5 pts), view personal submission history.
+          </div>
+        </div>
+
+        <!-- Manual Login Form (User ID & Password) -->
+        <form id="auth-login-form" class="space-y-3 text-xs">
+          <div>
+            <label class="block font-bold text-slate-700 mb-1">User ID / Email / Phone Number *</label>
+            <input type="text" id="login-email-input" required value="rohan@citizen.in" placeholder="e.g. rohan@citizen.in or 9876543210" class="w-full p-2.5 rounded-lg border border-slate-300 focus:ring-2 focus:ring-[#164e3f]">
+          </div>
+          <div>
+            <label class="block font-bold text-slate-700 mb-1">Password *</label>
+            <input type="password" id="login-password-input" required value="pass123" placeholder="••••••••" class="w-full p-2.5 rounded-lg border border-slate-300 focus:ring-2 focus:ring-[#164e3f]">
+          </div>
+          <button type="submit" id="btn-login-submit" class="w-full py-2.5 bg-[#164e3f] text-white font-bold rounded-xl shadow-xs transition hover:bg-[#103b30] flex items-center justify-center gap-1.5">
+            <i class="fa-solid fa-lock-open text-xs"></i>
+            <span>Authenticate & Enter Portal</span>
+          </button>
+        </form>
+
+      </div>
+
+      <!-- TAB 2: REGISTER CONTENT -->
+      <div id="auth-tab-register-content" class="space-y-3.5 text-xs hidden">
+        <form id="auth-register-form" class="space-y-3">
+          <div>
+            <label class="block font-bold text-slate-700 mb-1">Full Resident Name *</label>
+            <input type="text" id="reg-name-input" required placeholder="e.g. Priya Sen" class="w-full p-2.5 rounded-lg border border-slate-300 focus:ring-2 focus:ring-[#164e3f]">
+          </div>
+          <div>
+            <label class="block font-bold text-slate-700 mb-1">Mobile Number or Email *</label>
+            <input type="text" id="reg-email-input" required placeholder="e.g. priya@citizen.in or 9876543210" class="w-full p-2.5 rounded-lg border border-slate-300 focus:ring-2 focus:ring-[#164e3f]">
+          </div>
+          <div>
+            <label class="block font-bold text-slate-700 mb-1">Create Password *</label>
+            <input type="password" id="reg-password-input" required placeholder="••••••••" class="w-full p-2.5 rounded-lg border border-slate-300 focus:ring-2 focus:ring-[#164e3f]">
+          </div>
+          <div>
+            <label class="block font-bold text-slate-700 mb-1">Residential Ward / City Area *</label>
+            <input type="text" id="reg-ward-input" required placeholder="e.g. Krishna Nagar, Ward 4, Mathura" class="w-full p-2.5 rounded-lg border border-slate-300 focus:ring-2 focus:ring-[#164e3f]">
+          </div>
+          <button type="submit" class="w-full py-2.5 bg-[#164e3f] text-white font-bold rounded-xl shadow-xs transition hover:bg-[#103b30]">
+            Create Citizen Account (+120 Civic Points)
+          </button>
+        </form>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- MODAL: MY FILED REPORTS -->
+  <div id="my-reports-modal" class="fixed inset-0 z-50 flex items-center justify-center p-4 modal-backdrop hidden">
+    <div class="bg-white rounded-2xl max-w-lg w-full max-h-[85vh] overflow-y-auto p-6 shadow-2xl relative border border-[#e8e4db]">
+      <div class="flex items-center justify-between border-b border-slate-200 pb-3 mb-4">
+        <div class="flex items-center gap-2">
+          <span class="w-8 h-8 rounded-lg bg-emerald-100 text-emerald-800 flex items-center justify-center">
+            <i class="fa-regular fa-folder-open"></i>
+          </span>
+          <div>
+            <h2 class="text-base font-bold text-slate-900">My Filed Reports</h2>
+            <p class="text-xs text-slate-500">Track status updates and officer progress on your complaints</p>
+          </div>
+        </div>
+        <button onclick="closeModal('my-reports-modal')" class="text-slate-400 hover:text-slate-600 text-xl p-1">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+
+      <div id="my-reports-list-container" class="space-y-2.5">
+        <!-- Injected dynamically -->
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: DEPARTMENT OFFICER ACTION CONSOLE -->
+  <div id="dept-modal" class="fixed inset-0 z-50 flex items-center justify-center p-4 modal-backdrop hidden">
+    <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl relative border border-[#e8e4db]">
+      <div class="flex items-center justify-between border-b border-slate-200 pb-3 mb-4">
+        <div>
+          <span class="text-[10px] font-bold uppercase tracking-wider text-amber-600">Pilot Municipal Department Workspace</span>
+          <h2 class="text-base font-bold text-slate-900">Post Public Progress Update</h2>
+          <p class="text-xs text-slate-500 font-mono mt-0.5" id="dept-target-title">#0 - Title</p>
+        </div>
+        <button onclick="closeModal('dept-modal')" class="text-slate-400 hover:text-slate-600 text-xl p-1">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+
+      <form id="dept-update-form" class="space-y-3.5">
+        <input type="hidden" id="dept-report-id">
+
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">Progress Status Stage</label>
+          <select id="dept-status-select" class="w-full text-xs p-2.5 rounded-lg border border-slate-300 focus:ring-2 focus:ring-[#164e3f] bg-white">
+            <option value="inspected">Inspection confirmed (Verified by JE)</option>
+            <option value="team_assigned">Team assigned (Squad Allocated)</option>
+            <option value="in_progress">Work in progress (Crew active on site)</option>
+            <option value="resolved">Fixed / Resolved (Repair Complete)</option>
+            <option value="reported">Reported (Reopen)</option>
+          </select>
+        </div>
+
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">Assigned Maintenance Team</label>
+          <input type="text" id="dept-team-input" placeholder="e.g. Rapid Pothole Squad #4" class="w-full text-xs p-2.5 rounded-lg border border-slate-300 focus:ring-2 focus:ring-[#164e3f]">
+        </div>
+
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">Target Response Time / ETA</label>
+          <input type="text" id="dept-eta-input" placeholder="e.g. Within 3 days" class="w-full text-xs p-2.5 rounded-lg border border-slate-300 focus:ring-2 focus:ring-[#164e3f]">
+        </div>
+
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">Officer Name</label>
+          <input type="text" id="dept-officer-input" value="Junior Engineer S. K. Sharma (PWD)" class="w-full text-xs p-2.5 rounded-lg border border-slate-300 focus:ring-2 focus:ring-[#164e3f]">
+        </div>
+
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">Public Timeline Note</label>
+          <textarea id="dept-comment-input" rows="3" placeholder="Explain on-site progress..." class="w-full text-xs p-2.5 rounded-lg border border-slate-300 focus:ring-2 focus:ring-[#164e3f]"></textarea>
+        </div>
+
+        <div class="pt-3 border-t border-slate-200 flex items-center justify-end gap-3">
+          <button type="button" onclick="closeModal('dept-modal')" class="px-4 py-2 text-xs font-semibold text-slate-600 hover:text-slate-800">Cancel</button>
+          <button type="submit" class="px-5 py-2.5 text-xs font-bold rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-900 shadow-xs transition">
+            Post Official Update
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: HACKATHON DEMO WALKTHROUGH -->
+  <div id="walkthrough-modal" class="fixed inset-0 z-50 flex items-center justify-center p-4 modal-backdrop hidden">
+    <div class="bg-white rounded-2xl max-w-xl w-full p-6 shadow-2xl relative border border-[#e8e4db]">
+      <div class="flex items-center justify-between border-b border-slate-200 pb-3 mb-4">
+        <div class="flex items-center gap-2">
+          <div class="w-8 h-8 rounded-lg bg-emerald-100 text-[#164e3f] flex items-center justify-center font-bold">
+            <i class="fa-solid fa-trophy"></i>
+          </div>
+          <div>
+            <h2 class="text-base font-bold text-slate-900">Hackathon Live Presentation Guide</h2>
+            <p class="text-xs text-slate-500">2-minute step-by-step sequence for judges</p>
+          </div>
+        </div>
+        <button onclick="closeModal('walkthrough-modal')" class="text-slate-400 hover:text-slate-600 text-xl p-1">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+
+      <ol class="space-y-3 text-xs">
+        <li class="p-3 bg-[#faf8f5] rounded-xl border border-[#ece8df]">
+          <strong>1. Submit Sample Pothole Report:</strong>
+          <p class="text-slate-600 mt-0.5">Click <strong>"Report a problem"</strong> and tap <strong>"Autofill Sample Pothole"</strong>. Shows instant photo, map pin, category, and submission with +20 Civic Karma points.</p>
+        </li>
+        <li class="p-3 bg-[#faf8f5] rounded-xl border border-[#ece8df]">
+          <strong>2. Neighbor Confirmation:</strong>
+          <p class="text-slate-600 mt-0.5">Click <strong>"Yes, I see this too"</strong>. Watch the counter increment instantly to verify citizen consensus.</p>
+        </li>
+        <li class="p-3 bg-[#faf8f5] rounded-xl border border-[#ece8df]">
+          <strong>3. Department Officer Action & Live Alert:</strong>
+          <p class="text-slate-600 mt-0.5">Click <strong>"Take Department Officer Action (Demo)"</strong>. Update status to <em>Work in progress</em>, assign maintenance crew, and watch the automated SMS notification alert pop up!</p>
+        </li>
+        <li class="p-3 bg-[#faf8f5] rounded-xl border border-[#ece8df]">
+          <strong>4. Live Public Resolution Timeline:</strong>
+          <p class="text-slate-600 mt-0.5">Review the chronological audit trail showing each stage from citizen report to resolution.</p>
+        </li>
+      </ol>
+
+      <div class="mt-4 pt-3 border-t border-slate-200 flex justify-between items-center">
+        <button onclick="fillSamplePotholeDemo(); closeModal('walkthrough-modal'); openNewReportModal();" class="btn-fms-primary px-4 py-2 text-xs font-bold rounded-lg shadow-xs">
+          Start Demo Flow Now
+        </button>
+        <button onclick="closeModal('walkthrough-modal')" class="px-3 py-2 text-xs font-semibold text-slate-600">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: AI ROADMAP -->
+  <div id="ai-modal" class="fixed inset-0 z-50 flex items-center justify-center p-4 modal-backdrop hidden">
+    <div class="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl relative border border-[#e8e4db]">
+      <div class="flex items-center justify-between border-b border-slate-200 pb-3 mb-4">
+        <div>
+          <h2 class="text-base font-bold text-slate-900">AI Roadmap & Ethical Safeguards</h2>
+          <p class="text-xs text-slate-500">Transparent AI integration architecture</p>
+        </div>
+        <button onclick="closeModal('ai-modal')" class="text-slate-400 hover:text-slate-600 text-xl p-1">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+
+      <div class="space-y-3 text-xs text-slate-700">
+        <p><strong>Is AI connected currently?</strong> No. The prototype uses SQLite database and deterministic form logic for high reliability.</p>
+        <div class="p-3 bg-slate-50 rounded-lg border border-slate-200 space-y-1">
+          <strong>Future AI Assistant Modules:</strong>
+          <ul class="list-disc pl-4 text-[11px] space-y-0.5 text-slate-600">
+            <li>Auto-suggest category from resident description & photo.</li>
+            <li>Multi-lingual translation helper for local Indian languages.</li>
+            <li>Proximity duplicate detection to recommend upvoting existing reports.</li>
+          </ul>
+        </div>
+        <div class="p-3 bg-rose-50 border border-rose-200 rounded-lg text-rose-950 text-[11px]">
+          <strong>Critical Principle:</strong> AI must NEVER verify if a report is genuine or mark repairs as completed. Human inspection and explicit resident consent are strictly mandatory.
+        </div>
+      </div>
+
+      <div class="mt-4 pt-3 border-t border-slate-200 text-right">
+        <button onclick="closeModal('ai-modal')" class="px-4 py-2 text-xs font-bold bg-[#164e3f] text-white rounded-lg">Understood</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- LIVE SIMULATED CITIZEN SMS / ALERT NOTIFICATION TOAST -->
+  <div id="live-notification-toast" class="fixed bottom-5 right-5 z-50 max-w-sm bg-slate-900 text-white rounded-2xl p-4 shadow-2xl border border-slate-700 hidden items-start gap-3 transition-all duration-300">
+    <div class="w-8 h-8 rounded-full bg-emerald-500/20 text-emerald-400 flex items-center justify-center text-sm flex-shrink-0 mt-0.5">
+      <i class="fa-solid fa-bell"></i>
+    </div>
+    <div class="flex-1">
+      <div class="flex items-center justify-between text-[11px] text-slate-400 mb-0.5">
+        <span class="font-bold text-emerald-400 flex items-center gap-1">
+          <i class="fa-solid fa-comment-sms"></i> Automated Citizen Alert
+        </span>
+        <span>Just now</span>
+      </div>
+      <p class="text-xs text-slate-200 leading-snug" id="live-toast-message">Notification message</p>
+    </div>
+    <button onclick="document.getElementById('live-notification-toast').classList.add('hidden')" class="text-slate-400 hover:text-white text-xs">
+      <i class="fa-solid fa-xmark"></i>
+    </button>
+  </div>
+
+  <!-- FOOTER -->
+  <footer class="bg-white border-t border-[#e8e4db] py-6 text-xs text-slate-500 mt-auto">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-3">
+      <div class="flex items-center gap-2">
+        <img src="/static/images/logo.svg" alt="FixMyStreet" class="w-5 h-5">
+        <span class="font-bold text-slate-800">FixMyStreet</span>
+        <span>• Civic Issue Reporting Platform (Prototype)</span>
+      </div>
+      <div class="flex items-center gap-4">
+        <span>Web & Progressive Android App</span>
+        <span>•</span>
+        <span>Powered by Flask, SQLite & Leaflet</span>
+      </div>
+    </div>
+  </footer>
+
+  <!-- Scripts -->
+  <script src="/static/js/map.js"></script>
+  <script src="/static/js/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,545 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Citizen Dashboard | FixMyStreet</title>
+
+  <!-- PWA Manifest & Icons -->
+  <link rel="manifest" href="/manifest.json">
+  <meta name="theme-color" content="#164e3f">
+  <link rel="icon" type="image/svg+xml" href="/static/images/logo.svg">
+
+  <!-- Tailwind CSS & FontAwesome -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+  
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap');
+    body {
+      font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+      background-color: #faf8f5;
+      color: #1e293b;
+    }
+    .badge-status-reported { background-color: #fef3c7; color: #92400e; border: 1px solid #fde68a; }
+    .badge-status-inspected { background-color: #e0f2fe; color: #0369a1; border: 1px solid #bae6fd; }
+    .badge-status-team_assigned { background-color: #ede9fe; color: #6d28d9; border: 1px solid #ddd6fe; }
+    .badge-status-in_progress { background-color: #ffedd5; color: #c2410c; border: 1px solid #fed7aa; }
+    .badge-status-resolved { background-color: #dcfce7; color: #15803d; border: 1px solid #bbf7d0; }
+
+    .modal-backdrop {
+      background-color: rgba(15, 23, 42, 0.7);
+      backdrop-filter: blur(4px);
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col antialiased">
+
+  <!-- TOP CITIZEN NAVIGATION HEADER -->
+  <header class="bg-white border-b border-[#e8e4db] sticky top-0 z-40 shadow-xs">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
+      
+      <!-- Brand & Citizen Hub Tag -->
+      <div class="flex items-center gap-3">
+        <a href="/" class="flex items-center gap-2">
+          <img src="/static/images/logo.svg" alt="FixMyStreet" class="w-8 h-8">
+          <span class="text-xl font-extrabold tracking-tight text-[#164e3f]">FixMy<span class="text-slate-900">Street</span></span>
+        </a>
+        <span class="text-xs text-slate-400 font-medium hidden sm:inline-block">|</span>
+        <span class="text-xs bg-emerald-100/70 text-emerald-800 px-2.5 py-0.5 rounded-full font-bold border border-emerald-300 hidden sm:inline-flex items-center gap-1.5">
+          <i class="fa-solid fa-user-check text-[11px] text-emerald-600"></i> Citizen Portal
+        </span>
+      </div>
+
+      <!-- Navigation Links -->
+      <nav class="hidden md:flex items-center gap-6 text-sm font-semibold text-slate-700">
+        <a href="/" class="hover:text-[#164e3f] transition flex items-center gap-1.5">
+          <i class="fa-solid fa-map-location-dot text-slate-400"></i>
+          <span>Live Map</span>
+        </a>
+        <a href="/citizen-dashboard" class="text-[#164e3f] border-b-2 border-[#164e3f] pb-1 font-bold flex items-center gap-1.5">
+          <i class="fa-solid fa-folder-open text-[#164e3f]"></i>
+          <span>My Complaints</span>
+        </a>
+        <a href="/department-dashboard" class="text-slate-500 hover:text-amber-800 transition text-xs font-bold px-2.5 py-1 rounded-lg bg-amber-50 border border-amber-200 flex items-center gap-1.5">
+          <i class="fa-solid fa-shield-halved text-amber-600"></i>
+          <span>Officer View</span>
+        </a>
+        <a href="/admin-dashboard" class="text-slate-500 hover:text-indigo-800 transition text-xs font-bold px-2.5 py-1 rounded-lg bg-indigo-50 border border-indigo-200 flex items-center gap-1.5">
+          <i class="fa-solid fa-crown text-amber-500"></i>
+          <span>Admin View</span>
+        </a>
+      </nav>
+
+      <!-- Right Profile Pill & Actions -->
+      <div class="flex items-center gap-2.5">
+        <a href="/" class="px-3.5 py-1.5 text-xs font-bold rounded-xl bg-[#164e3f] hover:bg-[#103b30] text-white transition flex items-center gap-1.5 shadow-xs">
+          <i class="fa-solid fa-plus text-xs"></i>
+          <span>Report Problem</span>
+        </a>
+
+        <div class="relative group">
+          <button class="flex items-center gap-2 px-3 py-1.5 rounded-xl border border-emerald-300 bg-emerald-50 text-emerald-950 text-xs font-bold shadow-xs">
+            <i class="fa-solid fa-circle-user text-emerald-600 text-sm"></i>
+            <span id="citizen-name-display" class="truncate max-w-[110px]">Rohan Deshmukh</span>
+            <span class="text-[10px] px-1.5 py-0.5 rounded-full bg-emerald-200 text-emerald-900 font-bold" id="citizen-pts-display">160 pts</span>
+            <i class="fa-solid fa-chevron-down text-[10px] text-slate-400"></i>
+          </button>
+
+          <!-- Dropdown -->
+          <div class="absolute right-0 top-full mt-1.5 w-60 bg-white rounded-2xl shadow-xl border border-slate-200 py-2.5 hidden group-hover:block z-50 text-xs">
+            <div class="px-4 py-2 border-b border-slate-100">
+              <div class="font-bold text-slate-800" id="dropdown-citizen-name">Rohan Deshmukh</div>
+              <div class="text-[11px] text-slate-500" id="dropdown-citizen-email">rohan@citizen.in</div>
+              <div class="text-[11px] font-bold text-emerald-700 mt-1 flex items-center gap-1">
+                <i class="fa-solid fa-award"></i> Civic Karma: <span id="dropdown-citizen-pts">160</span> Points
+              </div>
+            </div>
+            <div class="px-2 py-1 space-y-0.5">
+              <a href="/" class="w-full text-left px-3 py-2 rounded-lg hover:bg-slate-50 flex items-center gap-2 text-slate-700 font-medium">
+                <i class="fa-solid fa-map-location-dot text-slate-400 w-4"></i> Public Issue Map
+              </a>
+              <button onclick="switchRoleFast('officer')" class="w-full text-left px-3 py-2 rounded-lg hover:bg-amber-50 flex items-center gap-2 text-amber-800 font-bold">
+                <i class="fa-solid fa-shield-halved text-amber-600 w-4"></i> Switch to Officer Mode
+              </button>
+              <button onclick="switchRoleFast('admin')" class="w-full text-left px-3 py-2 rounded-lg hover:bg-indigo-50 flex items-center gap-2 text-indigo-900 font-bold">
+                <i class="fa-solid fa-crown text-amber-500 w-4"></i> Switch to Admin Mode
+              </button>
+            </div>
+            <div class="border-t border-slate-100 my-1"></div>
+            <div class="px-2">
+              <button onclick="logoutCitizen()" class="w-full text-left px-3 py-1.5 rounded-lg hover:bg-rose-50 text-rose-600 flex items-center gap-2 font-semibold">
+                <i class="fa-solid fa-arrow-right-from-bracket w-4"></i> Sign Out
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </header>
+
+  <!-- SUB-HEADER TITLE BAR -->
+  <div class="bg-white border-b border-[#e2ddd5] py-5 px-4 sm:px-6 lg:px-8">
+    <div class="max-w-7xl mx-auto flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+      <div>
+        <div class="flex items-center gap-2 text-xs text-slate-500 font-medium mb-1">
+          <span>Citizen Portal</span>
+          <span>•</span>
+          <span class="text-[#164e3f] font-semibold">Ward 12, Mathura (Uttar Pradesh)</span>
+        </div>
+        <h1 class="text-2xl font-black text-slate-900 tracking-tight">
+          Resident Civic Activity & Progress Dashboard
+        </h1>
+        <p class="text-xs text-slate-600 mt-1">
+          Track the municipal resolution lifecycle of your reported problems, verify issues posted by neighbors, and build your neighborhood Civic Karma.
+        </p>
+      </div>
+
+      <!-- Quick Action Buttons -->
+      <div class="flex items-center gap-2.5 flex-wrap">
+        <a href="/" class="px-3.5 py-2 text-xs font-bold rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 transition flex items-center gap-1.5 shadow-xs">
+          <i class="fa-solid fa-map text-slate-500"></i>
+          <span>Interactive City Map</span>
+        </a>
+        <button onclick="openNewReportModalDirect()" class="px-4 py-2 text-xs font-bold rounded-xl bg-[#164e3f] hover:bg-[#103b30] text-white transition flex items-center gap-1.5 shadow-xs">
+          <i class="fa-solid fa-circle-plus"></i>
+          <span>Report New Hazard</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MAIN CITIZEN CONTAINER -->
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 flex-1 w-full space-y-6">
+
+    <!-- CLARIFIED ROLE WORK & PERMISSION CARD (AS REQUESTED) -->
+    <div class="bg-gradient-to-r from-emerald-50 via-teal-50 to-slate-50 rounded-2xl border border-emerald-200 p-5 shadow-xs">
+      <div class="flex items-start gap-3">
+        <div class="w-10 h-10 rounded-xl bg-emerald-600 text-white flex items-center justify-center text-lg flex-shrink-0 mt-0.5 shadow-sm">
+          <i class="fa-solid fa-shield-cat"></i>
+        </div>
+        <div class="flex-1 space-y-2">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-1">
+            <h2 class="text-sm font-bold text-emerald-950">
+              Citizen Role Scope & Capabilities
+            </h2>
+            <span class="text-[11px] font-semibold text-emerald-800 bg-emerald-200/60 px-2.5 py-0.5 rounded-full w-max">
+              Role: Normal Resident / Citizen
+            </span>
+          </div>
+          
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs pt-1">
+            <div class="p-3 bg-white/90 rounded-xl border border-emerald-200/80 space-y-1">
+              <strong class="text-emerald-900 font-bold flex items-center gap-1.5">
+                <i class="fa-solid fa-circle-check text-emerald-600"></i> What you CAN do in this Dashboard:
+              </strong>
+              <ul class="list-disc pl-5 text-slate-600 space-y-0.5 text-[11px]">
+                <li>File new complaints with photo evidence and Voice-to-Text transcription.</li>
+                <li>Track step-by-step progress (*Reported ➔ Inspected ➔ Team Assigned ➔ In Progress ➔ Resolved*).</li>
+                <li>Confirm neighbor complaints ("Yes, I see this too") to earn +5 Civic Points.</li>
+                <li>Receive automated SMS alerts whenever an officer updates your ticket.</li>
+              </ul>
+            </div>
+
+            <div class="p-3 bg-white/90 rounded-xl border border-amber-200/80 space-y-1">
+              <strong class="text-amber-950 font-bold flex items-center gap-1.5">
+                <i class="fa-solid fa-ban text-amber-600"></i> What is RESTRICTED for Citizens:
+              </strong>
+              <ul class="list-disc pl-5 text-slate-600 space-y-0.5 text-[11px]">
+                <li>Cannot change ticket status or mark issues as fixed (requires Officer inspection).</li>
+                <li>Cannot assign municipal repair squads or modify official target completion dates.</li>
+                <li>Cannot access commissioner administration tools or delete public records.</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 4 KPI SUMMARY CARDS -->
+    <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4">
+      
+      <div class="bg-white rounded-2xl p-4 border border-[#e8e4db] shadow-xs">
+        <div class="flex items-center justify-between text-slate-400 mb-2">
+          <span class="text-[11px] font-bold uppercase tracking-wider text-slate-500">My Reports</span>
+          <i class="fa-regular fa-folder-open text-[#164e3f]"></i>
+        </div>
+        <div class="text-2xl font-black text-slate-900" id="citizen-total-reports">0</div>
+        <div class="text-[11px] text-slate-500 mt-0.5">Tickets logged by you</div>
+      </div>
+
+      <div class="bg-white rounded-2xl p-4 border border-[#e8e4db] shadow-xs">
+        <div class="flex items-center justify-between text-slate-400 mb-2">
+          <span class="text-[11px] font-bold uppercase tracking-wider text-slate-500">In Progress</span>
+          <i class="fa-solid fa-person-digging text-amber-600"></i>
+        </div>
+        <div class="text-2xl font-black text-amber-600" id="citizen-progress-reports">0</div>
+        <div class="text-[11px] text-slate-500 mt-0.5">Municipal squad active</div>
+      </div>
+
+      <div class="bg-white rounded-2xl p-4 border border-[#e8e4db] shadow-xs">
+        <div class="flex items-center justify-between text-slate-400 mb-2">
+          <span class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Resolved</span>
+          <i class="fa-solid fa-circle-check text-emerald-600"></i>
+        </div>
+        <div class="text-2xl font-black text-emerald-600" id="citizen-resolved-reports">0</div>
+        <div class="text-[11px] text-slate-500 mt-0.5">Verified fixes</div>
+      </div>
+
+      <div class="bg-white rounded-2xl p-4 border border-[#e8e4db] shadow-xs">
+        <div class="flex items-center justify-between text-slate-400 mb-2">
+          <span class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Civic Karma</span>
+          <i class="fa-solid fa-award text-indigo-600"></i>
+        </div>
+        <div class="text-2xl font-black text-indigo-600" id="citizen-karma-score">160 pts</div>
+        <div class="text-[11px] text-slate-500 mt-0.5">Level 3: Active Neighbor</div>
+      </div>
+
+    </div>
+
+    <!-- MAIN TWO-COLUMN WORKSPACE: MY REPORTS vs NEARBY COMMUNITY ISSUES -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+      
+      <!-- COLUMN 1: MY FILED REPORTS (7 cols) -->
+      <div class="lg:col-span-7 bg-white rounded-2xl border border-[#e8e4db] p-5 shadow-xs space-y-4">
+        <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+          <div>
+            <h3 class="text-sm font-bold text-slate-900 flex items-center gap-2">
+              <i class="fa-regular fa-file-lines text-[#164e3f]"></i>
+              <span>My Filed Complaints & Live Tracking</span>
+            </h3>
+            <p class="text-xs text-slate-500">Monitor inspection notes, squad allocation, and completion photos</p>
+          </div>
+          <span class="text-xs font-semibold px-2 py-0.5 rounded-full bg-slate-100 text-slate-700" id="my-reports-count-badge">0 reports</span>
+        </div>
+
+        <div id="my-reports-list" class="space-y-3">
+          <!-- Rendered dynamically -->
+        </div>
+      </div>
+
+      <!-- COLUMN 2: NEARBY COMMUNITY ISSUES IN WARD (5 cols) -->
+      <div class="lg:col-span-5 bg-white rounded-2xl border border-[#e8e4db] p-5 shadow-xs space-y-4">
+        <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+          <div>
+            <h3 class="text-sm font-bold text-slate-900 flex items-center gap-2">
+              <i class="fa-solid fa-users text-amber-600"></i>
+              <span>Nearby Ward Issues Needing Support</span>
+            </h3>
+            <p class="text-xs text-slate-500">Confirm problems you have seen to escalate priority (+5 pts)</p>
+          </div>
+          <a href="/" class="text-xs font-bold text-[#164e3f] hover:underline">View Map</a>
+        </div>
+
+        <div id="nearby-ward-list" class="space-y-3">
+          <!-- Rendered dynamically -->
+        </div>
+      </div>
+
+    </div>
+
+  </main>
+
+  <!-- MODAL: DETAILED REPORT TIMELINE MODAL -->
+  <div id="timeline-detail-modal" class="fixed inset-0 z-50 flex items-center justify-center p-4 modal-backdrop hidden">
+    <div class="bg-white rounded-2xl max-w-lg w-full max-h-[88vh] overflow-y-auto p-6 shadow-2xl relative border border-[#e8e4db]">
+      <div class="flex items-center justify-between border-b border-slate-200 pb-3 mb-4">
+        <div>
+          <span class="text-[10px] font-bold uppercase tracking-wider text-[#164e3f]">Full Municipal Audit Trail</span>
+          <h2 class="text-base font-bold text-slate-900" id="timeline-modal-title">#Ticket Details</h2>
+        </div>
+        <button onclick="closeModal('timeline-detail-modal')" class="text-slate-400 hover:text-slate-600 text-xl p-1">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+
+      <div id="timeline-events-container" class="space-y-3 text-xs">
+        <!-- Rendered dynamically -->
+      </div>
+    </div>
+  </div>
+
+  <footer class="bg-white border-t border-[#e8e4db] py-5 text-xs text-slate-500 mt-auto">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-3">
+      <div class="flex items-center gap-2">
+        <img src="/static/images/logo.svg" alt="FixMyStreet" class="w-5 h-5">
+        <span class="font-bold text-slate-800">FixMyStreet</span>
+        <span>• Resident Citizen Portal</span>
+      </div>
+      <div>
+        <span>Logged in as Verified Resident</span>
+      </div>
+    </div>
+  </footer>
+
+  <script>
+    let myReports = [];
+    let allReports = [];
+    let currentCitizen = JSON.parse(localStorage.getItem('fms_current_user') || 'null');
+
+    // Default to Rohan if not set
+    if (!currentCitizen || currentCitizen.role !== 'citizen') {
+      currentCitizen = {
+        id: 1,
+        name: "Rohan Deshmukh",
+        email_or_phone: "rohan@citizen.in",
+        role: "citizen",
+        ward: "Ward 12, Mathura",
+        civic_points: 160
+      };
+      localStorage.setItem('fms_current_user', JSON.stringify(currentCitizen));
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+      initCitizenProfile();
+      loadCitizenData();
+    });
+
+    function initCitizenProfile() {
+      document.getElementById('citizen-name-display').textContent = currentCitizen.name;
+      document.getElementById('citizen-pts-display').textContent = (currentCitizen.civic_points || 160) + ' pts';
+      document.getElementById('dropdown-citizen-name').textContent = currentCitizen.name;
+      document.getElementById('dropdown-citizen-email').textContent = currentCitizen.email_or_phone || '';
+      document.getElementById('dropdown-citizen-pts').textContent = currentCitizen.civic_points || 160;
+      document.getElementById('citizen-karma-score').textContent = (currentCitizen.civic_points || 160) + ' pts';
+    }
+
+    async function loadCitizenData() {
+      try {
+        const [myRes, allRes] = await Promise.all([
+          fetch(`/api/auth/my-reports?user_id=${currentCitizen.id}`).then(r => r.json()),
+          fetch('/api/reports').then(r => r.json())
+        ]);
+
+        myReports = myRes || [];
+        allReports = allRes || [];
+
+        renderMyReports();
+        renderNearbyWardReports();
+
+        // Update Stats
+        document.getElementById('citizen-total-reports').textContent = myReports.length;
+        document.getElementById('citizen-progress-reports').textContent = myReports.filter(r => r.status === 'in_progress' || r.status === 'team_assigned').length;
+        document.getElementById('citizen-resolved-reports').textContent = myReports.filter(r => r.status === 'resolved').length;
+        document.getElementById('my-reports-count-badge').textContent = `${myReports.length} report(s)`;
+
+      } catch (err) {
+        console.error('Failed to load citizen data:', err);
+      }
+    }
+
+    function renderMyReports() {
+      const container = document.getElementById('my-reports-list');
+      if (!myReports.length) {
+        container.innerHTML = `
+          <div class="py-8 text-center text-slate-400 space-y-2">
+            <i class="fa-regular fa-folder-open text-3xl text-slate-300"></i>
+            <p class="text-xs">You have not submitted any complaints yet.</p>
+            <a href="/" class="inline-block px-4 py-2 bg-[#164e3f] text-white rounded-xl text-xs font-bold shadow-xs">
+              Report your first problem
+            </a>
+          </div>
+        `;
+        return;
+      }
+
+      container.innerHTML = myReports.map(r => `
+        <div class="p-4 rounded-xl border border-slate-200 bg-slate-50/60 hover:bg-white hover:border-emerald-300 transition space-y-2.5">
+          <div class="flex items-start justify-between gap-2">
+            <div>
+              <div class="flex items-center gap-2">
+                <span class="font-mono font-bold text-slate-700 text-xs bg-slate-200/80 px-2 py-0.5 rounded">${r.report_code || '#' + r.id}</span>
+                <span class="px-2 py-0.5 rounded-full text-[10px] font-bold badge-status-${r.status}">
+                  ${r.status.replace('_', ' ').toUpperCase()}
+                </span>
+              </div>
+              <h4 class="text-xs font-bold text-slate-900 mt-1">${escapeHtml(r.title)}</h4>
+              <p class="text-[11px] text-slate-500 mt-0.5"><i class="fa-solid fa-location-dot text-rose-500 mr-1"></i>${escapeHtml(r.street_address)} (${r.ward || 'Ward 12'})</p>
+            </div>
+            <button onclick="viewReportTimeline(${r.id})" class="px-2.5 py-1 text-[11px] font-bold rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 transition flex items-center gap-1 shadow-xs whitespace-nowrap">
+              <i class="fa-solid fa-timeline text-[#164e3f]"></i> Timeline
+            </button>
+          </div>
+
+          <div class="flex items-center justify-between text-[11px] pt-1 border-t border-slate-200 text-slate-600">
+            <span>Squad: <strong class="text-slate-800">${escapeHtml(r.assigned_team || 'Squad to be dispatched')}</strong></span>
+            <span>Target: <strong class="text-emerald-700">${escapeHtml(r.target_resolution_date || 'Under review')}</strong></span>
+            <span>Upvotes: <strong class="text-slate-800">${r.confirmations_count || 0}</strong></span>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function renderNearbyWardReports() {
+      const container = document.getElementById('nearby-ward-list');
+      // Filter reports not created by user
+      const nearby = allReports.filter(r => r.id !== (myReports[0]?.id || -1));
+
+      if (!nearby.length) {
+        container.innerHTML = `<div class="py-6 text-center text-slate-400 text-xs">No nearby issues found.</div>`;
+        return;
+      }
+
+      container.innerHTML = nearby.map(r => `
+        <div class="p-3 rounded-xl border border-slate-200 bg-slate-50/50 space-y-2">
+          <div class="flex items-start justify-between gap-2">
+            <div>
+              <span class="font-mono text-[10px] text-slate-400">${r.report_code}</span>
+              <h5 class="text-xs font-bold text-slate-800 line-clamp-1">${escapeHtml(r.title)}</h5>
+              <p class="text-[10px] text-slate-500 truncate">${escapeHtml(r.street_address)}</p>
+            </div>
+            <button onclick="confirmNearbyIssue(${r.id})" id="btn-upvote-${r.id}" class="px-2.5 py-1 bg-emerald-100 hover:bg-emerald-200 text-emerald-900 font-bold rounded-lg text-xs transition flex items-center gap-1 shadow-xs whitespace-nowrap">
+              <i class="fa-solid fa-thumbs-up text-emerald-700"></i>
+              <span>Confirm (+5 pts)</span>
+            </button>
+          </div>
+          <div class="flex items-center justify-between text-[10px] text-slate-400">
+            <span>Status: <strong class="text-slate-700 uppercase">${r.status.replace('_', ' ')}</strong></span>
+            <span>${r.confirmations_count || 0} neighbor confirmations</span>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    async function confirmNearbyIssue(reportId) {
+      const btn = document.getElementById(`btn-upvote-${reportId}`);
+      try {
+        const res = await fetch(`/api/reports/${reportId}/confirm`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'X-Client-Id': `user_${currentCitizen.id}` }
+        });
+        const data = await res.json();
+        if (data.success) {
+          currentCitizen.civic_points = (currentCitizen.civic_points || 160) + 5;
+          localStorage.setItem('fms_current_user', JSON.stringify(currentCitizen));
+          initCitizenProfile();
+          if (btn) {
+            btn.innerHTML = `<i class="fa-solid fa-check text-emerald-700"></i> Confirmed!`;
+            btn.className = "px-2.5 py-1 bg-slate-200 text-slate-700 font-bold rounded-lg text-xs cursor-default";
+          }
+          alert('Thank you! Neighbor confirmation recorded (+5 Civic Karma Points).');
+        } else {
+          alert(data.message || 'Already confirmed!');
+        }
+      } catch (err) {
+        console.error(err);
+      }
+    }
+
+    async function viewReportTimeline(reportId) {
+      const modal = document.getElementById('timeline-detail-modal');
+      const container = document.getElementById('timeline-events-container');
+      const title = document.getElementById('timeline-modal-title');
+
+      modal.classList.remove('hidden');
+      container.innerHTML = `<div class="py-6 text-center text-slate-400"><i class="fa-solid fa-spinner fa-spin text-[#164e3f]"></i> Loading events...</div>`;
+
+      try {
+        const res = await fetch(`/api/reports/${reportId}`);
+        const data = await res.json();
+        title.textContent = `${data.report_code || '#' + data.id} — ${data.title}`;
+
+        if (!data.timeline || !data.timeline.length) {
+          container.innerHTML = `<p class="text-xs text-slate-500">No events logged yet.</p>`;
+          return;
+        }
+
+        container.innerHTML = data.timeline.map(ev => `
+          <div class="p-3 bg-slate-50 rounded-xl border border-slate-200 space-y-1">
+            <div class="flex items-center justify-between">
+              <strong class="text-slate-900">${escapeHtml(ev.title)}</strong>
+              <span class="text-[10px] text-slate-400 font-mono">${ev.created_at}</span>
+            </div>
+            <p class="text-slate-600 text-xs">${escapeHtml(ev.comment)}</p>
+            <div class="text-[10px] text-slate-400 font-medium">
+              <i class="fa-solid fa-user-check text-emerald-600 mr-1"></i>Logged by: ${escapeHtml(ev.actor)}
+            </div>
+          </div>
+        `).join('');
+      } catch (err) {
+        container.innerHTML = `<p class="text-xs text-red-500">Failed to load timeline.</p>`;
+      }
+    }
+
+    async function switchRoleFast(role) {
+      try {
+        const res = await fetch('/api/auth/login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ demo_role: role })
+        });
+        const data = await res.json();
+        if (data.success) {
+          localStorage.setItem('fms_current_user', JSON.stringify(data.user));
+          if (role === 'citizen') window.location.href = '/citizen-dashboard';
+          else if (role === 'officer') window.location.href = '/department-dashboard';
+          else window.location.href = '/admin-dashboard';
+        }
+      } catch (err) {
+        console.error(err);
+      }
+    }
+
+    async function logoutCitizen() {
+      await fetch('/api/auth/logout', { method: 'POST' });
+      localStorage.removeItem('fms_current_user');
+      window.location.href = '/';
+    }
+
+    function openNewReportModalDirect() {
+      window.location.href = '/?action=report';
+    }
+
+    function closeModal(id) {
+      const el = document.getElementById(id);
+      if (el) el.classList.add('hidden');
+    }
+
+    function escapeHtml(str) {
+      if (!str) return '';
+      return String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
+  </script>
+</body>
+</html>
