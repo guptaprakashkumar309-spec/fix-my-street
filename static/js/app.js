@@ -50,6 +50,23 @@ document.addEventListener('DOMContentLoaded', () => {
   const regForm = document.getElementById('auth-register-form');
   if (regForm) regForm.addEventListener('submit', handleManualRegisterSubmit);
 
+  const forgotStep1 = document.getElementById('forgot-step1-form');
+  if (forgotStep1) forgotStep1.addEventListener('submit', handleForgotStep1Submit);
+
+  const forgotStep2 = document.getElementById('forgot-step2-form');
+  if (forgotStep2) forgotStep2.addEventListener('submit', handleForgotStep2Submit);
+
+  // Handle deep links via query params (?action=forgot | ?action=login | ?action=report)
+  const urlParams = new URLSearchParams(window.location.search);
+  const actionParam = urlParams.get('action');
+  if (actionParam === 'forgot') {
+    openForgotPasswordTab();
+  } else if (actionParam === 'login') {
+    openAuthModal();
+  } else if (actionParam === 'report') {
+    setTimeout(() => openNewReportModal(), 200);
+  }
+
   // Photo upload preview
   const photoInput = document.getElementById('report-photo-input');
   if (photoInput) {
@@ -214,6 +231,9 @@ function updateUserInterfaceHeader() {
             <button onclick="openAuthModal()" class="w-full text-left px-3 py-1.5 rounded-lg hover:bg-slate-50 text-slate-600 flex items-center gap-2 font-medium">
               <i class="fa-solid fa-user-gear w-4"></i> Login with ID & Password
             </button>
+            <button onclick="openForgotPasswordTab()" class="w-full text-left px-3 py-1.5 rounded-lg hover:bg-amber-50 text-amber-800 flex items-center gap-2 font-medium">
+              <i class="fa-solid fa-key w-4 text-amber-600"></i> Forgot / Reset Password
+            </button>
             <button onclick="logoutUser()" class="w-full text-left px-3 py-1.5 rounded-lg hover:bg-rose-50 text-rose-600 flex items-center gap-2 font-semibold">
               <i class="fa-solid fa-arrow-right-from-bracket w-4"></i> Sign Out
             </button>
@@ -274,19 +294,155 @@ function selectRolePreset(role, email, pass) {
 function switchAuthTab(tab) {
   const loginContent = document.getElementById('auth-tab-login-content');
   const regContent = document.getElementById('auth-tab-register-content');
+  const forgotContent = document.getElementById('auth-tab-forgot-content');
   const loginBtn = document.getElementById('auth-tab-btn-login');
   const regBtn = document.getElementById('auth-tab-btn-register');
+  const forgotBtn = document.getElementById('auth-tab-btn-forgot');
 
-  if (tab === 'login') {
-    loginContent.classList.remove('hidden');
-    regContent.classList.add('hidden');
-    loginBtn.className = "pb-2 border-b-2 border-[#164e3f] text-[#164e3f]";
-    regBtn.className = "pb-2 border-b-2 border-transparent text-slate-400 hover:text-slate-700";
-  } else {
-    loginContent.classList.add('hidden');
-    regContent.classList.remove('hidden');
-    regBtn.className = "pb-2 border-b-2 border-[#164e3f] text-[#164e3f]";
-    loginBtn.className = "pb-2 border-b-2 border-transparent text-slate-400 hover:text-slate-700";
+  const activeCls = "pb-2 border-b-2 border-[#164e3f] text-[#164e3f] whitespace-nowrap";
+  const inactiveCls = "pb-2 border-b-2 border-transparent text-slate-400 hover:text-slate-700 whitespace-nowrap";
+
+  if (loginContent) loginContent.classList.toggle('hidden', tab !== 'login');
+  if (regContent) regContent.classList.toggle('hidden', tab !== 'register');
+  if (forgotContent) forgotContent.classList.toggle('hidden', tab !== 'forgot');
+
+  if (loginBtn) loginBtn.className = tab === 'login' ? activeCls : inactiveCls;
+  if (regBtn) regBtn.className = tab === 'register' ? activeCls : inactiveCls;
+  if (forgotBtn) forgotBtn.className = tab === 'forgot' ? activeCls : inactiveCls;
+}
+
+let activeDemoOtp = '';
+let activeForgotEmail = '';
+
+function openForgotPasswordTab() {
+  openModal('auth-modal');
+  switchAuthTab('forgot');
+  const loginEmail = document.getElementById('login-email-input')?.value.trim();
+  const forgotInput = document.getElementById('forgot-email-input');
+  if (forgotInput && !forgotInput.value && loginEmail) {
+    forgotInput.value = loginEmail;
+  }
+}
+
+function resetForgotFlow() {
+  activeDemoOtp = '';
+  document.getElementById('forgot-step1-form')?.classList.remove('hidden');
+  document.getElementById('forgot-step2-form')?.classList.add('hidden');
+  document.getElementById('forgot-otp-input').value = '';
+  document.getElementById('forgot-new-password-input').value = '';
+  document.getElementById('forgot-confirm-password-input').value = '';
+}
+
+function autoFillDemoOtp() {
+  const otpInput = document.getElementById('forgot-otp-input');
+  if (otpInput && activeDemoOtp) {
+    otpInput.value = activeDemoOtp;
+  }
+}
+
+async function handleForgotStep1Submit(e) {
+  e.preventDefault();
+  const emailInput = document.getElementById('forgot-email-input');
+  const email_or_phone = (emailInput?.value || '').trim();
+  const btn = document.getElementById('btn-forgot-send-otp');
+
+  if (btn) {
+    btn.disabled = true;
+    btn.innerHTML = `<i class="fa-solid fa-spinner fa-spin mr-1"></i> Sending OTP...`;
+  }
+
+  try {
+    const res = await fetch('/api/auth/forgot-password', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email_or_phone })
+    });
+    const data = await res.json();
+
+    if (data.success) {
+      activeForgotEmail = data.email_or_phone || email_or_phone;
+      activeDemoOtp = data.demo_otp || '';
+
+      document.getElementById('forgot-step1-form')?.classList.add('hidden');
+      document.getElementById('forgot-step2-form')?.classList.remove('hidden');
+
+      const bannerTitle = document.getElementById('forgot-otp-banner-title');
+      const bannerMsg = document.getElementById('forgot-otp-banner-msg');
+      const autoBtn = document.getElementById('btn-autofill-demo-otp');
+
+      if (data.delivery_mode === 'email_sent') {
+        if (bannerTitle) bannerTitle.textContent = 'Email OTP Sent';
+        if (bannerMsg) bannerMsg.textContent = data.message;
+        if (autoBtn) autoBtn.classList.add('hidden');
+      } else {
+        if (bannerTitle) bannerTitle.textContent = `Demo OTP Alert: ${activeDemoOtp}`;
+        if (bannerMsg) bannerMsg.textContent = `SMTP mail is in demo mode. Enter code ${activeDemoOtp} below (valid 10 mins) to reset password for ${data.account_name}.`;
+        if (autoBtn) autoBtn.classList.remove('hidden');
+        showNotificationToast(`FixMyStreet Recovery OTP for ${data.account_name}: ${activeDemoOtp}`);
+      }
+    } else {
+      alert(data.error || 'Could not locate account.');
+    }
+  } catch (err) {
+    console.error('Forgot password error:', err);
+    alert('Server error while requesting OTP.');
+  } finally {
+    if (btn) {
+      btn.disabled = false;
+      btn.innerHTML = `<i class="fa-solid fa-paper-plane text-xs"></i><span>Send 6-Digit Recovery OTP</span>`;
+    }
+  }
+}
+
+async function handleForgotStep2Submit(e) {
+  e.preventDefault();
+  const otp_code = (document.getElementById('forgot-otp-input')?.value || '').trim();
+  const new_password = (document.getElementById('forgot-new-password-input')?.value || '').trim();
+  const confirm_password = (document.getElementById('forgot-confirm-password-input')?.value || '').trim();
+  const btn = document.getElementById('btn-forgot-reset-submit');
+
+  if (new_password !== confirm_password) {
+    alert('New Password and Confirm Password do not match.');
+    return;
+  }
+
+  if (btn) {
+    btn.disabled = true;
+    btn.innerHTML = `<i class="fa-solid fa-spinner fa-spin mr-1"></i> Updating...`;
+  }
+
+  try {
+    const res = await fetch('/api/auth/reset-password', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        email_or_phone: activeForgotEmail,
+        otp_code,
+        new_password
+      })
+    });
+    const data = await res.json();
+
+    if (data.success) {
+      showNotificationToast(data.message);
+      resetForgotFlow();
+      switchAuthTab('login');
+      const loginEmail = document.getElementById('login-email-input');
+      const loginPass = document.getElementById('login-password-input');
+      if (loginEmail) loginEmail.value = data.email_or_phone || activeForgotEmail;
+      if (loginPass) loginPass.value = '';
+      alert(data.message);
+    } else {
+      alert(data.error || 'Failed to reset password.');
+    }
+  } catch (err) {
+    console.error('Reset password error:', err);
+    alert('Server error while resetting password.');
+  } finally {
+    if (btn) {
+      btn.disabled = false;
+      btn.innerHTML = `<i class="fa-solid fa-check-double text-xs"></i><span>Reset Password & Continue</span>`;
+    }
   }
 }
 

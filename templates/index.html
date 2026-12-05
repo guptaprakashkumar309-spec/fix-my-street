@@ -524,13 +524,16 @@
         </button>
       </div>
 
-      <!-- Auth Tabs: Sign In vs. Register New Citizen -->
-      <div class="flex border-b border-slate-200 mb-4 gap-4 text-xs font-bold">
-        <button type="button" onclick="switchAuthTab('login')" id="auth-tab-btn-login" class="pb-2 border-b-2 border-[#164e3f] text-[#164e3f]">
-          <i class="fa-solid fa-right-to-bracket mr-1"></i> Sign In (Existing ID)
+      <!-- Auth Tabs: Sign In, Register, Forgot Password -->
+      <div class="flex border-b border-slate-200 mb-4 gap-4 text-xs font-bold overflow-x-auto">
+        <button type="button" onclick="switchAuthTab('login')" id="auth-tab-btn-login" class="pb-2 border-b-2 border-[#164e3f] text-[#164e3f] whitespace-nowrap">
+          <i class="fa-solid fa-right-to-bracket mr-1"></i> Sign In
         </button>
-        <button type="button" onclick="switchAuthTab('register')" id="auth-tab-btn-register" class="pb-2 border-b-2 border-transparent text-slate-400 hover:text-slate-700">
-          <i class="fa-solid fa-user-plus mr-1"></i> New Citizen Register
+        <button type="button" onclick="switchAuthTab('register')" id="auth-tab-btn-register" class="pb-2 border-b-2 border-transparent text-slate-400 hover:text-slate-700 whitespace-nowrap">
+          <i class="fa-solid fa-user-plus mr-1"></i> Register
+        </button>
+        <button type="button" onclick="switchAuthTab('forgot')" id="auth-tab-btn-forgot" class="pb-2 border-b-2 border-transparent text-slate-400 hover:text-slate-700 whitespace-nowrap">
+          <i class="fa-solid fa-key mr-1"></i> Forgot Password
         </button>
       </div>
 
@@ -589,7 +592,12 @@
             <input type="text" id="login-email-input" required value="rohan@citizen.in" placeholder="e.g. rohan@citizen.in or 9876543210" class="w-full p-2.5 rounded-lg border border-slate-300 focus:ring-2 focus:ring-[#164e3f]">
           </div>
           <div>
-            <label class="block font-bold text-slate-700 mb-1">Password *</label>
+            <div class="flex items-center justify-between mb-1">
+              <label class="block font-bold text-slate-700">Password *</label>
+              <button type="button" onclick="openForgotPasswordTab()" class="text-[11px] font-bold text-[#164e3f] hover:underline">
+                Forgot password?
+              </button>
+            </div>
             <input type="password" id="login-password-input" required value="pass123" placeholder="••••••••" class="w-full p-2.5 rounded-lg border border-slate-300 focus:ring-2 focus:ring-[#164e3f]">
           </div>
           <button type="submit" id="btn-login-submit" class="w-full py-2.5 bg-[#164e3f] text-white font-bold rounded-xl shadow-xs transition hover:bg-[#103b30] flex items-center justify-center gap-1.5">
@@ -621,6 +629,65 @@
           </div>
           <button type="submit" class="w-full py-2.5 bg-[#164e3f] text-white font-bold rounded-xl shadow-xs transition hover:bg-[#103b30]">
             Create Citizen Account (+120 Civic Points)
+          </button>
+        </form>
+      </div>
+
+      <!-- TAB 3: FORGOT PASSWORD & OTP RECOVERY -->
+      <div id="auth-tab-forgot-content" class="space-y-4 text-xs hidden">
+        <div class="p-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-950 text-[11px] leading-relaxed">
+          <strong><i class="fa-solid fa-shield-halved mr-1 text-amber-600"></i> Account Password Recovery:</strong>
+          Works for Citizen, Officer, and Admin accounts. Request a 6-digit verification OTP to set a new password.
+        </div>
+
+        <!-- Step 1: Request OTP -->
+        <form id="forgot-step1-form" class="space-y-3">
+          <div>
+            <label class="block font-bold text-slate-700 mb-1">Registered Email or Mobile Number *</label>
+            <input type="text" id="forgot-email-input" required placeholder="e.g. rohan@citizen.in or pwd.officer@civic.gov.in" class="w-full p-2.5 rounded-lg border border-slate-300 focus:ring-2 focus:ring-[#164e3f]">
+          </div>
+          <button type="submit" id="btn-forgot-send-otp" class="w-full py-2.5 bg-[#164e3f] text-white font-bold rounded-xl shadow-xs transition hover:bg-[#103b30] flex items-center justify-center gap-1.5">
+            <i class="fa-solid fa-paper-plane text-xs"></i>
+            <span>Send 6-Digit Recovery OTP</span>
+          </button>
+        </form>
+
+        <!-- Step 2: Verify OTP & Set New Password -->
+        <form id="forgot-step2-form" class="space-y-3 hidden">
+          <!-- Simulated Demo OTP Notice (shown when SMTP isn't configured) -->
+          <div id="forgot-otp-status-banner" class="p-3 rounded-xl bg-emerald-50 border border-emerald-300 text-emerald-950 space-y-1.5">
+            <div class="flex items-center justify-between">
+              <span class="font-bold text-emerald-900" id="forgot-otp-banner-title">OTP Generated</span>
+              <button type="button" id="btn-autofill-demo-otp" onclick="autoFillDemoOtp()" class="hidden px-2 py-0.5 bg-emerald-700 text-white rounded text-[10px] font-bold hover:bg-emerald-800 transition">
+                Auto-Fill OTP
+              </button>
+            </div>
+            <p class="text-[11px] text-emerald-800" id="forgot-otp-banner-msg"></p>
+          </div>
+
+          <div>
+            <div class="flex items-center justify-between mb-1">
+              <label class="block font-bold text-slate-700">6-Digit OTP Code *</label>
+              <button type="button" onclick="resetForgotFlow()" class="text-[11px] text-slate-500 hover:text-slate-800 underline">
+                Change Email / Resend
+              </button>
+            </div>
+            <input type="text" id="forgot-otp-input" maxlength="6" required placeholder="Enter 6-digit OTP" class="w-full p-2.5 rounded-lg border border-slate-300 font-mono tracking-widest text-center text-sm font-bold focus:ring-2 focus:ring-[#164e3f]">
+          </div>
+
+          <div>
+            <label class="block font-bold text-slate-700 mb-1">New Password *</label>
+            <input type="password" id="forgot-new-password-input" minlength="4" required placeholder="At least 4 characters" class="w-full p-2.5 rounded-lg border border-slate-300 focus:ring-2 focus:ring-[#164e3f]">
+          </div>
+
+          <div>
+            <label class="block font-bold text-slate-700 mb-1">Confirm New Password *</label>
+            <input type="password" id="forgot-confirm-password-input" minlength="4" required placeholder="Re-enter new password" class="w-full p-2.5 rounded-lg border border-slate-300 focus:ring-2 focus:ring-[#164e3f]">
+          </div>
+
+          <button type="submit" id="btn-forgot-reset-submit" class="w-full py-2.5 bg-[#164e3f] text-white font-bold rounded-xl shadow-xs transition hover:bg-[#103b30] flex items-center justify-center gap-1.5">
+            <i class="fa-solid fa-check-double text-xs"></i>
+            <span>Reset Password & Continue</span>
           </button>
         </form>
       </div>

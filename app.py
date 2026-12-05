@@ -70,6 +70,22 @@ def service_worker():
 
 # ----------------- AUTHENTICATION API -----------------
 
+def _verify_password(stored_pw, provided_pw):
+    if not stored_pw or not provided_pw:
+        return False
+    if stored_pw.startswith(('pbkdf2:', 'scrypt:', 'argon2:')):
+        return check_password_hash(stored_pw, provided_pw)
+    return stored_pw == provided_pw
+
+def _is_smtp_configured():
+    mail_user = (app.config.get('MAIL_USERNAME') or '').strip()
+    mail_pass = (app.config.get('MAIL_PASSWORD') or '').strip()
+    if not mail_user or not mail_pass:
+        return False
+    if 'your_gmail' in mail_user or 'your_16_character' in mail_pass:
+        return False
+    return True
+
 @app.route('/api/auth/login', methods=['POST'])
 def login():
     data = request.get_json() or {}
@@ -80,14 +96,17 @@ def login():
     conn = database.get_db()
     cursor = conn.cursor()
 
+    user_row = None
     if demo_role:
         # Fast 1-click role switcher for verified demo testing
         cursor.execute("SELECT * FROM users WHERE role = ? LIMIT 1", (demo_role,))
         user_row = cursor.fetchone()
     else:
-        cursor.execute("SELECT * FROM users WHERE (email_or_phone = ? OR name = ?) AND password = ?", 
-                       (email_or_phone, email_or_phone, password))
-        user_row = cursor.fetchone()
+        cursor.execute("SELECT * FROM users WHERE LOWER(email_or_phone) = LOWER(?) OR LOWER(name) = LOWER(?)", 
+                       (email_or_phone, email_or_phone))
+        candidate = cursor.fetchone()
+        if candidate and _verify_password(candidate['password'], password):
+            user_row = candidate
 
     conn.close()
 
@@ -141,10 +160,11 @@ def register():
         conn.close()
         return jsonify({"success": False, "error": "An account with this email/mobile already exists."}), 400
 
+    hashed_pw = generate_password_hash(password)
     cursor.execute('''
     INSERT INTO users (name, email_or_phone, password, role, ward, civic_points)
     VALUES (?, ?, ?, 'citizen', ?, 120)
-    ''', (name, email_or_phone, password, ward))
+    ''', (name, email_or_phone, hashed_pw, ward))
     user_id = cursor.lastrowid
     conn.commit()
 
@@ -153,6 +173,122 @@ def register():
     conn.close()
 
     return jsonify({"success": True, "user": user, "message": "Account created successfully with 120 Welcome Civic Points!"}), 201
+
+@app.route('/api/auth/forgot-password', methods=['POST'])
+def forgot_password():
+    data = request.get_json() or {}
+    email_or_phone = data.get('email_or_phone', '').strip()
+
+    if not email_or_phone:
+        return jsonify({"success": False, "error": "Please enter your registered Email or Mobile Number."}), 400
+
+    conn = database.get_db()
+    cursor = conn.cursor()
+    cursor.execute("SELECT id, name, email_or_phone, role FROM users WHERE LOWER(email_or_phone) = LOWER(?)", (email_or_phone,))
+    user_row = cursor.fetchone()
+
+    if not user_row:
+        conn.close()
+        return jsonify({"success": False, "error": "No FixMyStreet account found with this Email or Mobile Number."}), 404
+
+    otp_code = f"{secrets.randbelow(900000) + 100000}"
+    expires_at = int(time.time()) + 600  # Valid for 10 minutes
+
+    cursor.execute("UPDATE password_resets SET used = 1 WHERE user_id = ? AND used = 0", (user_row['id'],))
+    cursor.execute('''
+        INSERT INTO password_resets (user_id, email_or_phone, otp_code, expires_at, used)
+        VALUES (?, ?, ?, ?, 0)
+    ''', (user_row['id'], user_row['email_or_phone'], otp_code, expires_at))
+    conn.commit()
+    conn.close()
+
+    delivery_mode = "demo_simulation"
+    if _is_smtp_configured() and '@' in user_row['email_or_phone']:
+        try:
+            msg = Message(
+                subject="FixMyStreet Password Recovery OTP",
+                recipients=[user_row['email_or_phone']],
+                body=(
+                    f"Hello {user_row['name']},\n\n"
+                    f"Your 6-digit password reset OTP for FixMyStreet is: {otp_code}\n"
+                    f"This code is valid for 10 minutes.\n\n"
+                    f"If you did not request a password reset, please ignore this message."
+                )
+            )
+            mail.send(msg)
+            delivery_mode = "email_sent"
+        except Exception as exc:
+            print("SMTP mail error, falling back to demo OTP:", exc)
+
+    response_payload = {
+        "success": True,
+        "delivery_mode": delivery_mode,
+        "account_name": user_row['name'],
+        "account_role": user_row['role'],
+        "email_or_phone": user_row['email_or_phone'],
+        "expires_in_minutes": 10
+    }
+    if delivery_mode == "email_sent":
+        response_payload["message"] = f"A 6-digit recovery OTP has been emailed to {user_row['email_or_phone']}."
+    else:
+        response_payload["demo_otp"] = otp_code
+        response_payload["message"] = f"Recovery OTP generated for {user_row['name']} (Demo Alert Mode: {otp_code})."
+
+    return jsonify(response_payload)
+
+@app.route('/api/auth/reset-password', methods=['POST'])
+def reset_password():
+    data = request.get_json() or {}
+    email_or_phone = data.get('email_or_phone', '').strip()
+    otp_code = data.get('otp_code', '').strip()
+    new_password = data.get('new_password', '').strip()
+
+    if not email_or_phone or not otp_code or not new_password:
+        return jsonify({"success": False, "error": "Account ID, 6-digit OTP, and new password are all required."}), 400
+
+    if len(new_password) < 4:
+        return jsonify({"success": False, "error": "New password must be at least 4 characters long."}), 400
+
+    conn = database.get_db()
+    cursor = conn.cursor()
+
+    cursor.execute("SELECT id, name, email_or_phone, role FROM users WHERE LOWER(email_or_phone) = LOWER(?)", (email_or_phone,))
+    user_row = cursor.fetchone()
+    if not user_row:
+        conn.close()
+        return jsonify({"success": False, "error": "Account not found."}), 404
+
+    now_ts = int(time.time())
+    cursor.execute('''
+        SELECT id, otp_code, expires_at FROM password_resets
+        WHERE user_id = ? AND used = 0
+        ORDER BY id DESC LIMIT 1
+    ''', (user_row['id'],))
+    reset_row = cursor.fetchone()
+
+    if not reset_row:
+        conn.close()
+        return jsonify({"success": False, "error": "No active OTP request found. Please request a new OTP."}), 400
+
+    if reset_row['expires_at'] < now_ts:
+        conn.close()
+        return jsonify({"success": False, "error": "This OTP has expired. Please request a new recovery OTP."}), 400
+
+    if reset_row['otp_code'] != otp_code:
+        conn.close()
+        return jsonify({"success": False, "error": "Incorrect OTP code. Please verify and try again."}), 400
+
+    hashed_pw = generate_password_hash(new_password)
+    cursor.execute("UPDATE users SET password = ? WHERE id = ?", (hashed_pw, user_row['id']))
+    cursor.execute("UPDATE password_resets SET used = 1 WHERE id = ?", (reset_row['id'],))
+    conn.commit()
+    conn.close()
+
+    return jsonify({
+        "success": True,
+        "message": f"Password updated successfully for {user_row['name']}! Please sign in with your new password.",
+        "email_or_phone": user_row['email_or_phone']
+    })
 
 @app.route('/api/auth/my-reports', methods=['GET'])
 def get_my_reports():
@@ -666,6 +802,7 @@ def department_update(report_id):
 def reset_demo():
     conn = database.get_db()
     cursor = conn.cursor()
+    cursor.execute("DROP TABLE IF EXISTS password_resets")
     cursor.execute("DROP TABLE IF EXISTS confirmations")
     cursor.execute("DROP TABLE IF EXISTS timeline_events")
     cursor.execute("DROP TABLE IF EXISTS reports")
