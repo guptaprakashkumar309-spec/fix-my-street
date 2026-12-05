@@ -54,7 +54,11 @@ def index():
 
 @app.route('/uploads/<filename>')
 def uploaded_file(filename):
-    return send_from_directory(app.config['UPLOAD_FOLDER'], filename)
+    primary_path = os.path.join(app.config['UPLOAD_FOLDER'], filename)
+    if os.path.exists(primary_path):
+        return send_from_directory(app.config['UPLOAD_FOLDER'], filename)
+    static_uploads = os.path.join(os.path.dirname(__file__), 'static', 'uploads')
+    return send_from_directory(static_uploads, filename)
 
 @app.route('/manifest.json')
 def manifest():

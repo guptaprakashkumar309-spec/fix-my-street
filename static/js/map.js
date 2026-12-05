@@ -178,8 +178,17 @@ function updateMapMarkers(reports = []) {
       }
     });
 
+    const defaultStatusMap = {
+      reported: 'Reported',
+      inspected: 'Inspection confirmed',
+      team_assigned: 'Team assigned',
+      in_progress: 'Work in progress',
+      resolved: 'Fixed'
+    };
     const isHi = window.currentLang === 'hi';
-    const statusLabel = isHi ? (window.statusMapHi[report.status] || report.status) : (window.statusMapEn[report.status] || report.status);
+    const statusLabel = (isHi && window.statusMapHi)
+      ? (window.statusMapHi[report.status] || report.status)
+      : ((window.statusMapEn && window.statusMapEn[report.status]) || defaultStatusMap[report.status] || report.status);
 
     const popupHtml = `
       <div class="p-1 font-sans text-xs">
