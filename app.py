@@ -8,20 +8,14 @@ import json
 import secrets
 import time
 import re
+from datetime import datetime, timedelta
 from dotenv import load_dotenv
+from flask import Flask, request, jsonify, render_template, send_from_directory, session
 from flask_mail import Mail, Message
 from werkzeug.security import generate_password_hash, check_password_hash
-from datetime import timedelta
-import secrets
-import time
-import re
+from werkzeug.utils import secure_filename
 
 load_dotenv()
-from flask_mail import Mail, Message
-from werkzeug.security import generate_password_hash, check_password_hash
-from datetime import datetime
-from flask import Flask, request, jsonify, render_template, send_from_directory, session
-from werkzeug.utils import secure_filename
 
 
 import database
