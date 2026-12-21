@@ -24,29 +24,6 @@
 </head>
 <body class="min-h-screen flex flex-col antialiased bg-[#faf8f5]">
 
-  <!-- PROMINENT ANDROID APP INSTALLATION BANNER -->
-  <div id="android-pwa-banner" class="bg-[#12382c] text-white px-4 py-2 text-xs flex items-center justify-between shadow-sm z-50">
-    <div class="max-w-7xl mx-auto flex items-center justify-between w-full gap-3">
-      <div class="flex items-center gap-2">
-        <span class="w-6 h-6 rounded-md bg-emerald-500/20 text-emerald-300 flex items-center justify-center text-sm">
-          <i class="fa-brands fa-android"></i>
-        </span>
-        <span>
-          <strong>FixMyStreet Android App Available:</strong> Install directly on your mobile device for 1-tap instant camera reporting & GPS navigation!
-        </span>
-      </div>
-      <div class="flex items-center gap-2 flex-shrink-0">
-        <button onclick="installAndroidApp()" class="px-3 py-1 bg-emerald-500 hover:bg-emerald-600 text-slate-950 font-bold rounded-lg shadow-xs transition flex items-center gap-1.5">
-          <i class="fa-solid fa-download"></i>
-          <span>Install Android App</span>
-        </button>
-        <button onclick="document.getElementById('android-pwa-banner').classList.add('hidden')" class="text-slate-400 hover:text-white text-sm px-1">
-          <i class="fa-solid fa-xmark"></i>
-        </button>
-      </div>
-    </div>
-  </div>
-
   <!-- TOP HEADER -->
   <header class="bg-white border-b border-[#e8e4db] sticky top-0 z-40 shadow-xs">
     <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
@@ -277,24 +254,6 @@
       </div>
     </div>
   </section>
-
-  <!-- PILOT DEMO BANNER -->
-  <div id="pilot-alert-banner" class="bg-[#fef9c3] border-b border-[#fde047] px-4 py-2.5 text-xs text-[#854d0e]">
-    <div class="max-w-7xl mx-auto flex items-center justify-between gap-3">
-      <div class="flex items-center gap-2">
-        <i class="fa-solid fa-circle-info text-amber-600 text-sm flex-shrink-0"></i>
-        <span>
-          <strong>Pilot Demo Notice:</strong> FixMyStreet is an independent civic-tech platform demonstration. Municipal department connections shown here are part of a pilot simulation.
-        </span>
-      </div>
-      <div class="flex items-center gap-3 flex-shrink-0">
-        <button onclick="resetDemoData()" class="text-xs font-bold underline hover:text-[#713f12]">Reset Demo Data</button>
-        <button onclick="document.getElementById('pilot-alert-banner').remove()" class="text-slate-400 hover:text-slate-700 text-sm">
-          <i class="fa-solid fa-xmark"></i>
-        </button>
-      </div>
-    </div>
-  </div>
 
   <!-- RECENT REPORTS SECTION -->
   <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 flex-1 w-full" id="recent-section">
