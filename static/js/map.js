@@ -65,8 +65,8 @@ function toggleMapLayer() {
   }
 }
 
-// Auto-detect user's real location using GPS (High Accuracy -> Network Wi-Fi -> Client IP)
-function requestBrowserPosition(onSuccess, onFailure) {
+// Auto-detect user's real location using GPS (High Accuracy -> Network Wi-Fi -> Saved Spot / Client IP)
+function requestBrowserPosition(onSuccess, onFailure, forceFresh = false) {
   if (!navigator.geolocation) {
     onFailure({ code: 0, message: 'Geolocation not supported' });
     return;
@@ -75,32 +75,63 @@ function requestBrowserPosition(onSuccess, onFailure) {
   navigator.geolocation.getCurrentPosition(
     onSuccess,
     (err) => {
-      // If user explicitly denied permission, do not retry; report directly
       if (err && err.code === 1) {
         onFailure(err);
         return;
       }
-      // Retry with standard network/Wi-Fi accuracy (much faster & more reliable on laptops/indoors)
+      // Retry with standard Wi-Fi/network positioning (fast & reliable on Windows/macOS laptops)
       navigator.geolocation.getCurrentPosition(
         onSuccess,
         onFailure,
-        { timeout: 8000, enableHighAccuracy: false, maximumAge: 120000 }
+        { timeout: 8000, enableHighAccuracy: false, maximumAge: forceFresh ? 0 : 60000 }
       );
     },
-    { timeout: 6000, enableHighAccuracy: true, maximumAge: 30000 }
+    { timeout: 9000, enableHighAccuracy: true, maximumAge: forceFresh ? 0 : 15000 }
   );
 }
 
+function updateAccuracyBadge(type, detailText) {
+  const badge = document.getElementById('location-accuracy-badge');
+  if (!badge) return;
+  badge.classList.remove('hidden', 'bg-emerald-50', 'border-emerald-200', 'text-emerald-800', 'bg-amber-50', 'border-amber-300', 'text-amber-900', 'bg-sky-50', 'border-sky-200', 'text-sky-900');
+
+  if (type === 'exact') {
+    badge.classList.add('bg-emerald-50', 'border-emerald-200', 'text-emerald-800');
+  } else if (type === 'saved') {
+    badge.classList.add('bg-sky-50', 'border-sky-200', 'text-sky-900');
+  } else {
+    badge.classList.add('bg-amber-50', 'border-amber-300', 'text-amber-900');
+  }
+  badge.textContent = detailText;
+}
+
 function detectAndCenterUserLocation() {
+  const saved = JSON.parse(localStorage.getItem('fms_saved_user_location') || 'null');
+
   requestBrowserPosition(
     (pos) => {
+      const acc = pos.coords.accuracy || 0;
+      // If device GPS/Wi-Fi is reasonably accurate (< 2km), use it; otherwise prefer user's saved spot if set
+      if (acc > 2000 && saved && saved.lat && saved.lng) {
+        userCoords.lat = saved.lat;
+        userCoords.lng = saved.lng;
+        displayUserLocationOnMap(saved.lat, saved.lng, saved.label || "Your Saved Spot");
+        return;
+      }
       userCoords.lat = pos.coords.latitude;
       userCoords.lng = pos.coords.longitude;
-      displayUserLocationOnMap(userCoords.lat, userCoords.lng, "Your GPS Location");
+      displayUserLocationOnMap(userCoords.lat, userCoords.lng, `Your Device Location (±${Math.round(acc)}m)`);
     },
     () => {
-      fetchUserLocationFromIP();
-    }
+      if (saved && saved.lat && saved.lng) {
+        userCoords.lat = saved.lat;
+        userCoords.lng = saved.lng;
+        displayUserLocationOnMap(saved.lat, saved.lng, saved.label || "Your Saved Spot");
+      } else {
+        fetchUserLocationFromIP();
+      }
+    },
+    false
   );
 }
 
@@ -249,6 +280,8 @@ async function searchIndianLocation(query) {
 
     if (results && results.length > 0) {
       const top = results[0];
+      userCoords.lat = top.lat;
+      userCoords.lng = top.lng;
       if (mainMap) {
         mainMap.flyTo([top.lat, top.lng], 16, { duration: 1.5 });
 
@@ -401,37 +434,96 @@ function locateUser() {
     (pos) => {
       const lat = pos.coords.latitude;
       const lng = pos.coords.longitude;
+      const acc = Math.round(pos.coords.accuracy || 0);
       userCoords.lat = lat;
       userCoords.lng = lng;
 
       if (pickerMap && pickerMarker) {
         pickerMarker.setLatLng([lat, lng]);
-        pickerMap.setView([lat, lng], 16);
+        pickerMap.setView([lat, lng], acc > 2000 ? 13 : 16);
       }
       if (mainMap) {
-        mainMap.setView([lat, lng], 16, { animate: true });
+        mainMap.setView([lat, lng], acc > 2000 ? 13 : 16, { animate: true });
       }
       setPickerCoordinates(lat, lng);
       autoFillAddressFromCoords(lat, lng, true);
-      displayUserLocationOnMap(lat, lng, "Your GPS Location");
+      displayUserLocationOnMap(lat, lng, `Your Device Location (±${acc}m)`);
+
+      if (acc > 2000) {
+        updateAccuracyBadge('approx', `⚠️ Approximate ISP/Wi-Fi location (±${(acc / 1000).toFixed(1)} km). If inaccurate on your laptop, search your exact street above or drag the pin.`);
+      } else {
+        updateAccuracyBadge('exact', `✅ Exact Device Location detected (±${acc}m)`);
+      }
       resetBtnLabel();
     },
     async (err) => {
-      if (err && err.code === 1 && typeof showNotificationToast === 'function') {
-        showNotificationToast("Browser GPS permission is blocked. Click the lock/site-settings icon next to the URL to allow Location, or using your network city.");
-      } else if (typeof showNotificationToast === 'function') {
-        showNotificationToast("Precise GPS unavailable on this device; centering using your network location.");
+      if (err && err.code === 1) {
+        updateAccuracyBadge('approx', `⚠️ Browser Location permission is blocked. Allow Location in the address bar (🔒 icon) or search your exact street above.`);
+        if (typeof showNotificationToast === 'function') {
+          showNotificationToast("Browser GPS permission is blocked. Allow Location in your browser or use 'Find Spot' above the map.");
+        }
+      } else {
+        updateAccuracyBadge('approx', `⚠️ Device GPS unavailable (turn on Windows Location Services or search your exact street above).`);
       }
       await fetchUserLocationFromIP();
       if (pickerMap && pickerMarker) {
         pickerMarker.setLatLng([userCoords.lat, userCoords.lng]);
-        pickerMap.setView([userCoords.lat, userCoords.lng], 15);
+        pickerMap.setView([userCoords.lat, userCoords.lng], 13);
       }
       setPickerCoordinates(userCoords.lat, userCoords.lng);
       autoFillAddressFromCoords(userCoords.lat, userCoords.lng, true);
       resetBtnLabel();
-    }
+    },
+    true
   );
+}
+
+async function searchPickerLocation() {
+  const input = document.getElementById('picker-search-input');
+  const q = (input?.value || '').trim();
+  if (!q) return;
+
+  updateAccuracyBadge('saved', `🔍 Searching for "${q}"...`);
+  try {
+    const res = await fetch(`/api/geocode?q=${encodeURIComponent(q)}`);
+    const results = await res.json();
+    if (results && results.length > 0) {
+      const top = results[0];
+      userCoords.lat = top.lat;
+      userCoords.lng = top.lng;
+      if (pickerMap && pickerMarker) {
+        pickerMarker.setLatLng([top.lat, top.lng]);
+        pickerMap.setView([top.lat, top.lng], 16);
+      }
+      if (mainMap) {
+        mainMap.setView([top.lat, top.lng], 15, { animate: true });
+      }
+      setPickerCoordinates(top.lat, top.lng);
+      autoFillAddressFromCoords(top.lat, top.lng, true);
+      displayUserLocationOnMap(top.lat, top.lng, top.display_name || q);
+      updateAccuracyBadge('exact', `📍 Pinned to: ${(top.display_name || q).substring(0, 55)}...`);
+    } else {
+      updateAccuracyBadge('approx', `No exact match found for "${q}". Try adding your city or pincode.`);
+    }
+  } catch (e) {
+    updateAccuracyBadge('approx', `Could not search right now. Drag the map marker manually.`);
+  }
+}
+
+function saveCurrentPinAsHome() {
+  const lat = parseFloat(document.getElementById('input-lat')?.value || userCoords.lat);
+  const lng = parseFloat(document.getElementById('input-lng')?.value || userCoords.lng);
+  const street = document.getElementById('report-street-input')?.value || '';
+  const ward = document.getElementById('report-ward-input')?.value || '';
+  const label = [street, ward].filter(Boolean).join(', ') || 'Your Saved Spot';
+
+  localStorage.setItem('fms_saved_user_location', JSON.stringify({ lat, lng, label }));
+  userCoords.lat = lat;
+  userCoords.lng = lng;
+  updateAccuracyBadge('saved', `🔖 Saved "${label}" as your default location on this device!`);
+  if (typeof showNotificationToast === 'function') {
+    showNotificationToast(`Saved your location (${label}). Future reports on this laptop will start here!`);
+  }
 }
 
 function openNewReportAtCoords(lat, lng, address) {

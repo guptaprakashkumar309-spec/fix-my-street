@@ -471,18 +471,33 @@
           <img id="photo-preview" src="#" alt="Preview" class="mt-2 h-24 object-cover rounded-lg border border-slate-200 hidden">
         </div>
 
-        <div>
-          <div class="flex items-center justify-between mb-1">
+        <div class="space-y-1.5">
+          <div class="flex items-center justify-between">
             <label class="text-xs font-bold text-slate-700">Map Location Pin:</label>
-            <button type="button" id="btn-locate-me" onclick="locateUser()" class="text-xs text-[#164e3f] font-semibold hover:underline flex items-center gap-1">
-              <i class="fa-solid fa-crosshairs"></i> Use Current GPS
+            <div class="flex items-center gap-3">
+              <button type="button" onclick="saveCurrentPinAsHome()" class="text-[11px] text-sky-700 font-semibold hover:underline flex items-center gap-1" title="Remember this spot on this laptop">
+                <i class="fa-solid fa-bookmark"></i> Save Spot
+              </button>
+              <button type="button" id="btn-locate-me" onclick="locateUser()" class="text-xs text-[#164e3f] font-bold hover:underline flex items-center gap-1">
+                <i class="fa-solid fa-crosshairs"></i> Use Current GPS
+              </button>
+            </div>
+          </div>
+
+          <!-- Inline Street / Area Search inside Report Modal -->
+          <div class="flex items-center gap-1.5">
+            <input type="text" id="picker-search-input" onkeydown="if(event.key==='Enter'){event.preventDefault();searchPickerLocation();}" placeholder="Search your exact street, mohalla, city, or pincode..." class="flex-1 text-xs px-2.5 py-1.5 rounded-lg border border-slate-300 focus:ring-2 focus:ring-[#164e3f]">
+            <button type="button" onclick="searchPickerLocation()" class="px-3 py-1.5 bg-slate-800 hover:bg-slate-900 text-white text-xs font-bold rounded-lg transition whitespace-nowrap">
+              Find Spot
             </button>
           </div>
+
           <div id="picker-map"></div>
-          <div id="detected-address-badge" class="mt-1 text-[11px] font-medium text-emerald-800 bg-emerald-50 px-2 py-1 rounded border border-emerald-200"></div>
-          <div class="mt-1 flex items-center justify-between text-[11px] text-slate-500">
+          <div id="location-accuracy-badge" class="hidden text-[11px] font-semibold px-2.5 py-1 rounded border"></div>
+          <div id="detected-address-badge" class="text-[11px] font-medium text-emerald-800 bg-emerald-50 px-2 py-1 rounded border border-emerald-200"></div>
+          <div class="flex items-center justify-between text-[11px] text-slate-500">
             <span>Coordinates: <strong id="display-coordinates" class="font-mono text-slate-700">27.4980, 77.6820</strong></span>
-            <span>(Drag marker or click anywhere in India)</span>
+            <span>(Drag marker or click anywhere on map)</span>
           </div>
           <input type="hidden" id="input-lat" name="lat" value="27.4980">
           <input type="hidden" id="input-lng" name="lng" value="77.6820">
