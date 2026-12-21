@@ -37,45 +37,45 @@
 
   <!-- TOP ADMIN COMMAND HEADER -->
   <header class="bg-[#0f172a] text-white border-b border-slate-800 sticky top-0 z-40 shadow-md">
-    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-3">
       
       <!-- Brand & Admin Tag -->
-      <div class="flex items-center gap-3">
-        <a href="/" class="flex items-center gap-2">
+      <div class="flex items-center gap-2.5 flex-shrink-0">
+        <a href="/" class="flex items-center gap-2 whitespace-nowrap">
           <img src="/static/images/logo.svg" alt="FixMyStreet" class="w-8 h-8">
           <span class="text-xl font-black tracking-tight text-white">FixMy<span class="text-indigo-400">Street</span></span>
         </a>
-        <span class="text-xs text-slate-500 font-medium hidden sm:inline-block">|</span>
-        <span class="text-xs bg-indigo-950 text-indigo-300 px-2.5 py-0.5 rounded-full font-semibold border border-indigo-700/60 hidden sm:inline-flex items-center gap-1.5">
-          <i class="fa-solid fa-crown text-[10px] text-amber-400"></i> Office of the Municipal Commissioner
+        <span class="text-xs bg-indigo-950 text-indigo-300 px-2.5 py-0.5 rounded-full font-semibold border border-indigo-700/60 hidden sm:inline-flex items-center gap-1.5 whitespace-nowrap">
+          <i class="fa-solid fa-crown text-[10px] text-amber-400"></i>
+          <span class="hidden xl:inline">Office of the Municipal Commissioner</span>
+          <span class="xl:hidden">Admin HQ</span>
         </span>
       </div>
 
       <!-- Center / Right Controls with Balanced Gap -->
-      <div class="flex items-center gap-2 sm:gap-3">
+      <div class="flex items-center gap-2 flex-shrink-0">
         <!-- Active Officer Profile Pill -->
-        <div class="hidden md:flex items-center gap-2 px-3 py-1 bg-white/10 rounded-lg text-xs border border-white/15">
+        <div class="hidden xl:flex items-center gap-2 px-3 py-1 bg-white/10 rounded-lg text-xs border border-white/15 whitespace-nowrap">
           <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
-          <span class="font-medium text-slate-300">Logged in as:</span>
           <strong class="text-white" id="admin-display-name">Dr. A. K. Singhal (Commissioner)</strong>
         </div>
 
-        <a href="/?action=forgot" title="Reset Password" class="hidden sm:flex items-center gap-1 px-2.5 py-1.5 text-xs font-bold rounded-lg bg-slate-800 hover:bg-slate-700 text-amber-300 border border-slate-700 transition">
+        <a href="/?action=forgot" title="Reset Password" class="hidden md:flex items-center gap-1 px-2.5 py-1.5 text-xs font-bold rounded-lg bg-slate-800 hover:bg-slate-700 text-amber-300 border border-slate-700 transition whitespace-nowrap">
           <i class="fa-solid fa-key text-xs"></i>
-          <span>Reset Password</span>
+          <span class="hidden lg:inline">Reset Password</span>
         </a>
 
-        <a href="/department-dashboard" class="flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition">
+        <a href="/department-dashboard" class="flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 text-xs font-bold rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition whitespace-nowrap">
           <i class="fa-solid fa-shield-halved text-emerald-400"></i>
-          <span class="hidden sm:inline">Department Portal</span>
+          <span class="hidden sm:inline">Officer Portal</span>
         </a>
 
-        <a href="/" class="flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white transition shadow-xs">
+        <a href="/" class="flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 text-xs font-bold rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white transition shadow-xs whitespace-nowrap">
           <i class="fa-solid fa-house text-xs"></i>
           <span>Citizen View</span>
         </a>
 
-        <button onclick="logoutAdmin()" title="Logout" class="p-2 text-slate-400 hover:text-rose-400 text-xs rounded-lg border border-slate-800 hover:border-rose-900 transition">
+        <button onclick="logoutAdmin()" title="Logout" class="p-2 text-slate-400 hover:text-rose-400 text-xs rounded-lg border border-slate-800 hover:border-rose-900 transition flex-shrink-0">
           <i class="fa-solid fa-arrow-right-from-bracket"></i>
         </button>
       </div>
