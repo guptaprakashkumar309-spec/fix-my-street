@@ -6,6 +6,7 @@ let pickerMap = null;
 let pickerMarker = null;
 let userLocationMarker = null;
 let userCoords = { lat: 27.4980, lng: 77.6820, city: "Mathura", region: "Uttar Pradesh" }; // Default to detected Indian region
+window.userCoords = userCoords;
 
 // Layer storage for Satellite / Street switch
 let streetLayer = null;
@@ -322,13 +323,13 @@ function initPickerMap(initialLat, initialLng) {
       pickerMarker.on('dragend', function (e) {
         const pos = e.target.getLatLng();
         setPickerCoordinates(pos.lat, pos.lng);
-        autoFillAddressFromCoords(pos.lat, pos.lng);
+        autoFillAddressFromCoords(pos.lat, pos.lng, true);
       });
 
       pickerMap.on('click', function (e) {
         pickerMarker.setLatLng(e.latlng);
         setPickerCoordinates(e.latlng.lat, e.latlng.lng);
-        autoFillAddressFromCoords(e.latlng.lat, e.latlng.lng);
+        autoFillAddressFromCoords(e.latlng.lat, e.latlng.lng, true);
       });
     } else {
       pickerMap.invalidateSize();
@@ -337,7 +338,7 @@ function initPickerMap(initialLat, initialLng) {
     }
 
     setPickerCoordinates(lat, lng);
-    autoFillAddressFromCoords(lat, lng);
+    autoFillAddressFromCoords(lat, lng, false);
   }, 250);
 }
 
@@ -358,7 +359,7 @@ function setPickerCoordinates(lat, lng) {
 }
 
 // Automatically populate address fields from coordinates in India
-async function autoFillAddressFromCoords(lat, lng) {
+async function autoFillAddressFromCoords(lat, lng, forceOverwrite = false) {
   const streetInput = document.getElementById('report-street-input');
   const wardInput = document.getElementById('report-ward-input');
   const addressBadge = document.getElementById('detected-address-badge');
@@ -370,10 +371,10 @@ async function autoFillAddressFromCoords(lat, lng) {
     const data = await res.json();
 
     if (data.success) {
-      if (streetInput && !streetInput.value) {
+      if (streetInput && (forceOverwrite || !streetInput.value)) {
         streetInput.value = data.street || data.city || '';
       }
-      if (wardInput && !wardInput.value) {
+      if (wardInput && (forceOverwrite || !wardInput.value)) {
         wardInput.value = data.ward || `${data.city}, ${data.state}`;
       }
       if (addressBadge) {
@@ -411,7 +412,7 @@ function locateUser() {
         mainMap.setView([lat, lng], 16, { animate: true });
       }
       setPickerCoordinates(lat, lng);
-      autoFillAddressFromCoords(lat, lng);
+      autoFillAddressFromCoords(lat, lng, true);
       displayUserLocationOnMap(lat, lng, "Your GPS Location");
       resetBtnLabel();
     },
@@ -427,7 +428,7 @@ function locateUser() {
         pickerMap.setView([userCoords.lat, userCoords.lng], 15);
       }
       setPickerCoordinates(userCoords.lat, userCoords.lng);
-      autoFillAddressFromCoords(userCoords.lat, userCoords.lng);
+      autoFillAddressFromCoords(userCoords.lat, userCoords.lng, true);
       resetBtnLabel();
     }
   );

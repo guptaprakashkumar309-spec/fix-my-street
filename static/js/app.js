@@ -1074,7 +1074,9 @@ function shareReport(code) {
 
 function openNewReportModal() {
   document.getElementById('new-report-modal').classList.remove('hidden');
-  initPickerMap(27.4980, 77.6820);
+  const startLat = (window.userCoords && window.userCoords.lat) ? window.userCoords.lat : 27.4980;
+  const startLng = (window.userCoords && window.userCoords.lng) ? window.userCoords.lng : 77.6820;
+  initPickerMap(startLat, startLng);
 }
 
 function openDeptUpdateModal(reportId) {
@@ -1234,6 +1236,8 @@ function fillSamplePotholeDemo() {
   document.getElementById('report-ward-input').value = "Station Area, Ward 12, Mathura";
   document.getElementById('report-desc-input').value = "Deep asphalt crater roughly 2.5m wide right on the main approach road. Water accumulates during rain causing dangerous skidding for two-wheelers and autos.";
   document.getElementById('report-name-input').value = currentUser ? currentUser.name : "Rohan Deshmukh";
+  const badge = document.getElementById('detected-address-badge');
+  if (badge) badge.textContent = "📍 Station Road, Dholi Pyau, Station Area, Ward 12, Mathura";
   setPickerCoordinates(27.4801, 77.6738);
   if (pickerMap && pickerMarker) {
     pickerMarker.setLatLng([27.4801, 77.6738]);
@@ -1324,6 +1328,7 @@ function toggleVoiceSpeechRecognition() {
         voiceBtn.innerHTML = `<i class="fa-solid fa-microphone text-emerald-600"></i><span>Voice Type</span>`;
         voiceBtn.className = "text-xs text-emerald-700 bg-emerald-50 hover:bg-emerald-100 px-2 py-0.5 rounded border border-emerald-200 flex items-center gap-1 transition shadow-xs";
       }
+      showNotificationToast(`Voice input unavailable (${event.error || 'microphone blocked'}). Please allow microphone access or type description.`);
     };
 
     recognitionInstance.onend = () => {
