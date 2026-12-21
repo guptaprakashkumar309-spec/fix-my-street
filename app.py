@@ -8,6 +8,8 @@ import json
 import secrets
 import time
 import re
+import base64
+import math
 from datetime import datetime, timedelta
 from dotenv import load_dotenv
 from flask import Flask, request, jsonify, render_template, send_from_directory, session
@@ -43,6 +45,65 @@ app.config['MAX_CONTENT_LENGTH'] = 16 * 1024 * 1024
 
 def allowed_file(filename):
     return '.' in filename and filename.rsplit('.', 1)[1].lower() in ALLOWED_EXTENSIONS
+
+def _process_uploaded_image(file_storage, prefix='img'):
+    """Store uploaded image as Data URL on serverless or small files so it never 404s across Vercel lambdas."""
+    if not file_storage or not file_storage.filename or not allowed_file(file_storage.filename):
+        return None
+    ext = secure_filename(file_storage.filename).rsplit('.', 1)[1].lower()
+    raw_bytes = file_storage.read()
+    if not raw_bytes:
+        return None
+    is_serverless = bool(os.environ.get('VERCEL') or os.environ.get('AWS_LAMBDA_FUNCTION_NAME'))
+    if is_serverless or len(raw_bytes) <= 600 * 1024:
+        mime_ext = 'jpeg' if ext == 'jpg' else ('svg+xml' if ext == 'svg' else ext)
+        b64 = base64.b64encode(raw_bytes).decode('ascii')
+        return f"data:image/{mime_ext};base64,{b64}"
+    unique_name = f"{prefix}_{uuid.uuid4().hex[:10]}.{ext}"
+    file_path = os.path.join(app.config['UPLOAD_FOLDER'], unique_name)
+    with open(file_path, 'wb') as f:
+        f.write(raw_bytes)
+    return f"/uploads/{unique_name}"
+
+def _haversine_meters(lat1, lng1, lat2, lng2):
+    R = 6371000.0
+    phi1, phi2 = math.radians(lat1), math.radians(lat2)
+    dphi = math.radians(lat2 - lat1)
+    dlmb = math.radians(lng2 - lng1)
+    a = math.sin(dphi / 2) ** 2 + math.cos(phi1) * math.cos(phi2) * math.sin(dlmb / 2) ** 2
+    return 2 * R * math.atan2(math.sqrt(a), math.sqrt(1 - a))
+
+def _classify_issue_rule_based(text):
+    t = (text or '').lower()
+    category_rules = [
+        ('water', 'Jal Sansthan / Water Authority', ['water', 'pipe', 'pipeline', 'leak', 'leakage', 'flood', 'drain', 'sewer', 'gutter', 'pani', 'nal', 'naali', 'overflow']),
+        ('streetlight', 'Municipal Electricity & Lighting Cell', ['light', 'streetlight', 'lamp', 'pole', 'dark', 'wire', 'electric', 'electricity', 'transformer', 'bijli', 'batti', 'andhera']),
+        ('garbage', 'Nagar Nigam Solid Waste Wing', ['garbage', 'trash', 'waste', 'dump', 'bin', 'dustbin', 'dirty', 'smell', 'clean', 'kachra', 'safai', 'kuda']),
+        ('footpath', 'Municipal Corporation Public Spaces Wing', ['footpath', 'walkway', 'paver', 'park', 'bench', 'sidewalk', 'tree', 'encroach', 'pedestrian']),
+        ('pothole', 'Public Works Department (PWD)', ['pothole', 'road', 'asphalt', 'crater', 'highway', 'street', 'gaddha', 'sadak', 'broken road', 'tar'])
+    ]
+    matched_cat = 'pothole'
+    matched_dept = 'Public Works Department (PWD)'
+    best_score = 0
+    for cat, dept, kws in category_rules:
+        score = sum(1 for kw in kws if kw in t)
+        if score > best_score:
+            best_score = score
+            matched_cat = cat
+            matched_dept = dept
+
+    emergency_kws = ['live wire', 'spark', 'fire', 'collapsed', 'open manhole', 'electrocution', 'gas leak', 'accident', 'emergency']
+    high_kws = ['school', 'hospital', 'highway', 'main road', 'flooding', 'gushing', 'pitch dark', 'dangerous', 'elderly', 'kids']
+    is_emergency = any(kw in t for kw in emergency_kws)
+    priority = 'emergency' if is_emergency else ('high' if any(kw in t for kw in high_kws) else 'normal')
+
+    return {
+        "category": matched_cat,
+        "department": matched_dept,
+        "priority": priority,
+        "is_emergency": is_emergency,
+        "confidence": "High" if best_score >= 2 else ("Medium" if best_score == 1 else "Default")
+    }
 
 with app.app_context():
     database.init_db()
@@ -532,18 +593,12 @@ def get_report_detail(report_id):
 def create_report():
     if request.is_json:
         data = request.get_json()
-        image_url = data.get('image_url')
+        image_url = data.get('image_data_url') or data.get('image_url')
     else:
         data = request.form.to_dict()
-        image_url = None
-        if 'photo' in request.files:
-            file = request.files['photo']
-            if file and file.filename != '' and allowed_file(file.filename):
-                ext = secure_filename(file.filename).rsplit('.', 1)[1].lower()
-                unique_name = f"{uuid.uuid4().hex[:10]}.{ext}"
-                file_path = os.path.join(app.config['UPLOAD_FOLDER'], unique_name)
-                file.save(file_path)
-                image_url = f"/uploads/{unique_name}"
+        image_url = data.get('image_data_url') or None
+        if not image_url and 'photo' in request.files:
+            image_url = _process_uploaded_image(request.files['photo'], prefix='report')
 
     title = data.get('title', '').strip()
     category = data.get('category', 'pothole').strip().lower()
@@ -581,14 +636,16 @@ def create_report():
     dept_map = {
         'pothole': 'Public Works Department (PWD)',
         'streetlight': 'Municipal Electricity & Lighting Cell',
-        'garbage': 'Solid Waste & Sanitation Wing',
-        'water': 'City Jal Sansthan & Water Supply',
-        'footpath': 'Municipal Corporation Civil Wing',
+        'garbage': 'Nagar Nigam Solid Waste Wing',
+        'water': 'Jal Sansthan / Water Authority',
+        'footpath': 'Municipal Corporation Public Spaces Wing',
         'other': 'General Civic Grievance Cell'
     }
     department = dept_map.get(category, 'Public Works Department (PWD)')
+    classification = _classify_issue_rule_based(f"{title} {description}")
+    priority = data.get('priority') or classification['priority']
 
-    report_code = f"#FMS-2024-{random.randint(1192, 1999)}"
+    report_code = f"#FMS-2026-{random.randint(1200, 9999)}"
 
     conn = database.get_db()
     cursor = conn.cursor()
@@ -598,13 +655,13 @@ def create_report():
     cursor.execute('''
     INSERT INTO reports (
         user_id, report_code, title, category, description, street_address, ward, landmark,
-        lat, lng, image_url, status, confirmations_count,
+        lat, lng, image_url, status, confirmations_count, priority,
         department, assigned_team, target_resolution_date, reporter_name,
         created_at, updated_at
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'reported', 1, ?, 'Pending Assignment', 'Within 14 days', ?, ?, ?)
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'reported', 1, ?, ?, 'Pending Assignment', 'Within 14 days', ?, ?, ?)
     ''', (
         user_id, report_code, title, category, description, street_address, ward, landmark,
-        lat, lng, image_url, department, reporter_name, now_str, now_str
+        lat, lng, image_url, priority, department, reporter_name, now_str, now_str
     ))
 
     report_id = cursor.lastrowid
@@ -700,18 +757,12 @@ def report_not_here(report_id):
 def department_update(report_id):
     if request.is_json:
         data = request.get_json() or {}
-        after_image_url = data.get('after_image_url')
+        after_image_url = data.get('after_image_data_url') or data.get('after_image_url')
     else:
         data = request.form.to_dict()
-        after_image_url = None
-        if 'after_photo' in request.files:
-            file = request.files['after_photo']
-            if file and file.filename != '' and allowed_file(file.filename):
-                ext = secure_filename(file.filename).rsplit('.', 1)[1].lower()
-                unique_name = f"after_{uuid.uuid4().hex[:10]}.{ext}"
-                file_path = os.path.join(app.config['UPLOAD_FOLDER'], unique_name)
-                file.save(file_path)
-                after_image_url = f"/uploads/{unique_name}"
+        after_image_url = data.get('after_image_data_url') or None
+        if not after_image_url and 'after_photo' in request.files:
+            after_image_url = _process_uploaded_image(request.files['after_photo'], prefix='after')
 
     new_status = data.get('status')
     department = data.get('department')
@@ -798,6 +849,262 @@ def department_update(report_id):
         "whatsapp_alert": whatsapp_notification
     })
 
+# ----------------- CITIZEN VERIFY, REOPEN, TRACKING & AI ASSISTANT APIs -----------------
+
+@app.route('/api/reports/track', methods=['GET'])
+def track_report_by_code():
+    code = request.args.get('code', '').strip()
+    if not code:
+        return jsonify({"success": False, "error": "Please enter a valid Complaint Ticket ID (e.g. #FMS-2024-1187)."}), 400
+
+    conn = database.get_db()
+    cursor = conn.cursor()
+
+    clean_code = code if code.startswith('#') else f"#{code}"
+    cursor.execute('''
+        SELECT * FROM reports
+        WHERE LOWER(report_code) = LOWER(?)
+           OR LOWER(report_code) = LOWER(?)
+           OR report_code LIKE ?
+           OR CAST(id AS TEXT) = ?
+        ORDER BY id DESC LIMIT 1
+    ''', (code, clean_code, f"%{code}", code.lstrip('#')))
+    row = cursor.fetchone()
+
+    if not row:
+        conn.close()
+        return jsonify({"success": False, "error": f"No complaint found matching '{code}'."}), 404
+
+    report = dict(row)
+    cursor.execute("SELECT * FROM timeline_events WHERE report_id = ? ORDER BY id ASC", (report['id'],))
+    report['timeline'] = [dict(ev) for ev in cursor.fetchall()]
+    conn.close()
+
+    return jsonify({"success": True, "report": report})
+
+@app.route('/api/reports/check-duplicate', methods=['GET'])
+def check_duplicate_reports():
+    try:
+        lat = float(request.args.get('lat', 0))
+        lng = float(request.args.get('lng', 0))
+    except (ValueError, TypeError):
+        return jsonify({"duplicates": []})
+
+    category = request.args.get('category', '').strip().lower()
+    if not lat or not lng:
+        return jsonify({"duplicates": []})
+
+    conn = database.get_db()
+    cursor = conn.cursor()
+    cursor.execute("SELECT id, report_code, title, category, street_address, status, confirmations_count, lat, lng FROM reports WHERE status != 'resolved'")
+    rows = cursor.fetchall()
+    conn.close()
+
+    nearby = []
+    for row in rows:
+        if row['lat'] is None or row['lng'] is None:
+            continue
+        dist = _haversine_meters(lat, lng, float(row['lat']), float(row['lng']))
+        same_cat = (not category or category == 'all' or row['category'] == category)
+        if dist <= 650 and same_cat:
+            item = dict(row)
+            item['distance_meters'] = int(round(dist))
+            nearby.append(item)
+
+    nearby.sort(key=lambda x: x['distance_meters'])
+    return jsonify({"duplicates": nearby[:3]})
+
+@app.route('/api/reports/<int:report_id>/verify', methods=['POST'])
+def verify_resolution(report_id):
+    data = request.get_json() or {}
+    try:
+        rating = int(data.get('rating', 5))
+    except (ValueError, TypeError):
+        rating = 5
+    rating = max(1, min(5, rating))
+    feedback = data.get('feedback_comment', '').strip() or 'Verified satisfactory repair on site.'
+    actor = data.get('actor', 'Resident').strip() or 'Resident'
+    user_id = data.get('user_id')
+
+    conn = database.get_db()
+    cursor = conn.cursor()
+    cursor.execute("SELECT * FROM reports WHERE id = ?", (report_id,))
+    report = cursor.fetchone()
+    if not report:
+        conn.close()
+        return jsonify({"success": False, "error": "Report not found."}), 404
+
+    now_str = "Today, " + datetime.now().strftime("%I:%M %p")
+    cursor.execute('''
+        UPDATE reports
+        SET citizen_verified = 1, rating = ?, feedback_comment = ?, verified_at = ?, updated_at = ?
+        WHERE id = ?
+    ''', (rating, feedback, now_str, now_str, report_id))
+
+    stars_str = "★" * rating + "☆" * (5 - rating)
+    cursor.execute('''
+        INSERT INTO timeline_events (
+            report_id, stage, title, title_hi, comment, comment_hi, actor, created_at
+        ) VALUES (?, 'resolved', ?, ?, ?, ?, ?, ?)
+    ''', (
+        report_id,
+        f"Citizen Verified Solution ({stars_str})",
+        f"Citizen Verified Solution ({stars_str})",
+        f"Citizen rated this fix {rating}/5. Feedback: {feedback}",
+        f"Citizen rated this fix {rating}/5. Feedback: {feedback}",
+        actor,
+        now_str
+    ))
+
+    if user_id:
+        cursor.execute("UPDATE users SET civic_points = civic_points + 10 WHERE id = ?", (user_id,))
+
+    conn.commit()
+    conn.close()
+
+    return jsonify({
+        "success": True,
+        "message": f"Thank you! Fix verified with {rating}/5 rating (+10 Civic Points earned).",
+        "rating": rating,
+        "feedback_comment": feedback
+    })
+
+@app.route('/api/reports/<int:report_id>/reopen', methods=['POST'])
+def reopen_report(report_id):
+    data = request.get_json() or {}
+    reason = data.get('reason', '').strip() or 'Issue was not properly resolved on site.'
+    actor = data.get('actor', 'Resident').strip() or 'Resident'
+
+    conn = database.get_db()
+    cursor = conn.cursor()
+    cursor.execute("SELECT * FROM reports WHERE id = ?", (report_id,))
+    report = cursor.fetchone()
+    if not report:
+        conn.close()
+        return jsonify({"success": False, "error": "Report not found."}), 404
+
+    now_str = "Today, " + datetime.now().strftime("%I:%M %p")
+    cursor.execute('''
+        UPDATE reports
+        SET status = 'reported', citizen_verified = 0, target_resolution_date = 'Escalated Re-inspection', updated_at = ?
+        WHERE id = ?
+    ''', (now_str, report_id))
+
+    cursor.execute('''
+        INSERT INTO timeline_events (
+            report_id, stage, title, title_hi, comment, comment_hi, actor, created_at
+        ) VALUES (?, 'reported', 'Complaint Reopened by Citizen', 'Complaint Reopened by Citizen', ?, ?, ?, ?)
+    ''', (
+        report_id,
+        f"Reopened for re-inspection. Reason: {reason}",
+        f"Reopened for re-inspection. Reason: {reason}",
+        actor,
+        now_str
+    ))
+
+    conn.commit()
+    conn.close()
+
+    return jsonify({
+        "success": True,
+        "message": f"Complaint {report['report_code']} has been reopened and flagged for re-inspection.",
+        "notification_alert": f"Escalation Alert: {report['report_code']} reopened by {actor} for re-inspection."
+    })
+
+@app.route('/api/ai/suggest', methods=['POST'])
+def ai_suggest_category():
+    data = request.get_json() or {}
+    text = f"{data.get('title', '')} {data.get('description', '')}".strip()
+    if not text:
+        return jsonify({"category": "pothole", "department": "Public Works Department (PWD)", "priority": "normal", "is_emergency": False})
+    return jsonify(_classify_issue_rule_based(text))
+
+@app.route('/api/assistant/chat', methods=['POST'])
+def civic_assistant_chat():
+    data = request.get_json() or {}
+    message = (data.get('message') or '').strip()
+    lang = data.get('lang', 'en')
+    low = message.lower()
+
+    if not message:
+        return jsonify({
+            "reply": "Hello! I am your FixMyStreet Civic Assistant. Ask me to track a ticket (e.g. #FMS-2024-1187), report an issue, check emergency helplines, or switch roles.",
+            "actions": []
+        })
+
+    # 1. Ticket lookup if message contains FMS code or ticket number
+    code_match = re.search(r'(#?fms-\d{4}-\d{3,5})', message, re.IGNORECASE)
+    if code_match:
+        code = code_match.group(1)
+        if not code.startswith('#'):
+            code = '#' + code
+        conn = database.get_db()
+        cursor = conn.cursor()
+        cursor.execute("SELECT * FROM reports WHERE LOWER(report_code) = LOWER(?)", (code,))
+        row = cursor.fetchone()
+        conn.close()
+        if row:
+            status_clean = row['status'].replace('_', ' ').title()
+            reply_txt = (
+                f"Ticket {row['report_code']} ('{row['title']}') is currently **{status_clean}**.\n"
+                f"• Location: {row['street_address']} ({row['ward']})\n"
+                f"• Department: {row['department']}\n"
+                f"• Squad: {row['assigned_team'] or 'Pending Assignment'}\n"
+                f"• Target ETA: {row['target_resolution_date'] or 'Under Schedule'}"
+            )
+            return jsonify({"reply": reply_txt, "actions": [{"label": "Open Track View", "action": "open_track", "code": row['report_code']}]})
+        else:
+            return jsonify({"reply": f"I could not find ticket {code}. Please double check the ID or browse all reports on the map.", "actions": [{"label": "Track Another ID", "action": "open_track"}]})
+
+    # 2. Emergency intent
+    if any(k in low for k in ['emergency', 'fire', 'ambulance', 'police', 'live wire', 'shock', 'accident', '112', '108', '101', 'aag', 'khatra']):
+        return jsonify({
+            "reply": "For immediate life-safety emergencies, please call verified Indian helplines immediately:\n• National Emergency: **112**\n• Ambulance: **108**\n• Fire Brigade: **101**\n• Municipal / Water & Power Fault: **1916 / 1912**\nYou can also file a Priority Emergency Civic Report right here.",
+            "actions": [{"label": "Emergency Helplines", "action": "open_emergency"}, {"label": "Report Urgent Hazard", "action": "open_report"}]
+        })
+
+    # 3. Live stats / summary intent
+    if any(k in low for k in ['stat', 'count', 'how many', 'kitne', 'pending', 'resolved', 'status']):
+        conn = database.get_db()
+        cursor = conn.cursor()
+        cursor.execute("SELECT COUNT(*) as total, SUM(CASE WHEN status='resolved' THEN 1 ELSE 0 END) as resolved FROM reports")
+        s = cursor.fetchone()
+        conn.close()
+        total = s['total'] or 0
+        resolved = s['resolved'] or 0
+        active = total - resolved
+        return jsonify({
+            "reply": f"Live Municipal Database Status: There are **{total} total complaints** logged right now — **{active} active/in-progress** and **{resolved} resolved**. Click below to open the Track Lookup or Live Dashboards.",
+            "actions": [{"label": "Track by Ticket ID", "action": "open_track"}, {"label": "Citizen Dashboard", "action": "go_citizen"}]
+        })
+
+    # 4. Forgot password / login / role help
+    if any(k in low for k in ['password', 'forgot', 'login', 'account', 'reset', 'bhul', 'sign in', 'otp']):
+        return jsonify({
+            "reply": "You can sign in as a Citizen, Department Officer, or Admin, or reset a forgotten password using a 6-digit OTP in under 30 seconds.",
+            "actions": [{"label": "Open Sign In", "action": "open_login"}, {"label": "Forgot Password (OTP)", "action": "open_forgot"}]
+        })
+
+    # 5. Report issue intent
+    if any(k in low for k in ['report', 'pothole', 'garbage', 'water', 'streetlight', 'complaint', 'gaddha', 'kachra', 'pani', 'shikayat']):
+        suggestion = _classify_issue_rule_based(message)
+        return jsonify({
+            "reply": f"I can help you report this right away! Based on your message, this looks like **{suggestion['category'].title()}** (handled by **{suggestion['department']}**). Click 'Report a Problem' to attach a photo, use GPS pin, or speak with Voice Typing.",
+            "actions": [{"label": "Report a Problem", "action": "open_report"}]
+        })
+
+    # 6. Hindi / language help
+    if any(k in low for k in ['hindi', 'english', 'language', 'bhasha', 'kaise', 'kya', 'madad', 'help']):
+        return jsonify({
+            "reply": "FixMyStreet supports both English and Hindi! Use the **EN / हिं** button in the top bar anytime. Steps: 1) Report Issue with GPS & Photo, 2) Neighbors Confirm (+5 pts), 3) Officer Inspects & Uploads Repair Proof, 4) You Verify & Rate the Fix!",
+            "actions": [{"label": "Report Issue", "action": "open_report"}, {"label": "Track Ticket", "action": "open_track"}, {"label": "Help & FAQs", "action": "open_help"}]
+        })
+
+    return jsonify({
+        "reply": "I'm here to help! Try asking:\n• \"Track #FMS-2024-1187\"\n• \"How many issues are active?\"\n• \"My streetlight is broken, how to report?\"\n• \"Forgot password\"\n• \"Emergency numbers\"",
+        "actions": [{"label": "Report Problem", "action": "open_report"}, {"label": "Track Complaint", "action": "open_track"}, {"label": "Emergency 112", "action": "open_emergency"}]
+    })
+
 @app.route('/api/reset-demo', methods=['POST'])
 def reset_demo():
     conn = database.get_db()
@@ -876,6 +1183,27 @@ def admin_overview():
     ''')
     dept_stats = [dict(row) for row in cursor.fetchall()]
 
+    # Category analytics & Ward hotspots
+    cursor.execute("SELECT category, COUNT(*) as count FROM reports GROUP BY category ORDER BY count DESC")
+    category_stats = [dict(row) for row in cursor.fetchall()]
+
+    cursor.execute('''
+        SELECT COALESCE(ward, street_address) as ward_name,
+               COUNT(*) as count,
+               SUM(confirmations_count) as total_votes,
+               SUM(CASE WHEN status != 'resolved' THEN 1 ELSE 0 END) as open_count
+        FROM reports
+        GROUP BY ward_name
+        ORDER BY open_count DESC, total_votes DESC
+        LIMIT 5
+    ''')
+    ward_hotspots = [dict(row) for row in cursor.fetchall()]
+
+    cursor.execute("SELECT COUNT(*) as verified_count, AVG(rating) as avg_rating FROM reports WHERE citizen_verified = 1 AND rating IS NOT NULL")
+    rating_row = cursor.fetchone()
+    verified_count = rating_row['verified_count'] or 0
+    avg_rating = round(rating_row['avg_rating'], 1) if rating_row['avg_rating'] else 4.8
+
     conn.close()
 
     resolution_rate = round((resolved_reports / total_reports * 100), 1) if total_reports > 0 else 0
@@ -890,7 +1218,11 @@ def admin_overview():
         "citizen_count": citizen_count,
         "officer_count": officer_count,
         "admin_count": admin_count,
-        "department_stats": dept_stats
+        "verified_count": verified_count,
+        "avg_rating": avg_rating,
+        "department_stats": dept_stats,
+        "category_stats": category_stats,
+        "ward_hotspots": ward_hotspots
     })
 
 @app.route('/api/admin/users', methods=['GET'])

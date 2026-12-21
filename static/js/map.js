@@ -221,7 +221,7 @@ async function searchIndianLocation(query) {
 
   const searchBox = document.getElementById('map-search-input');
   const originalVal = searchBox.value;
-  searchBox.value = `${query} (खोज रहे हैं...)`;
+  searchBox.value = `${query} (Searching...)`;
 
   try {
     const res = await fetch(`/api/geocode?q=${encodeURIComponent(query)}`);
@@ -332,6 +332,10 @@ function setPickerCoordinates(lat, lng) {
   if (displayCoord) {
     displayCoord.textContent = `${lat.toFixed(5)}, ${lng.toFixed(5)}`;
   }
+
+  if (typeof window.checkNearbyDuplicates === 'function') {
+    window.checkNearbyDuplicates(lat, lng);
+  }
 }
 
 // Automatically populate address fields from coordinates in India
@@ -340,7 +344,7 @@ async function autoFillAddressFromCoords(lat, lng) {
   const wardInput = document.getElementById('report-ward-input');
   const addressBadge = document.getElementById('detected-address-badge');
 
-  if (addressBadge) addressBadge.textContent = "पहचान रहे हैं (Resolving address...)...";
+  if (addressBadge) addressBadge.textContent = window.currentLang === 'hi' ? "पता खोजा जा रहा है..." : "Resolving street address...";
 
   try {
     const res = await fetch(`/api/reverse-geocode?lat=${lat}&lng=${lng}`);

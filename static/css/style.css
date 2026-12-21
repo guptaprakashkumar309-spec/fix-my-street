@@ -203,3 +203,28 @@ body {
 ::-webkit-scrollbar-thumb:hover {
   background: #b5ad9f;
 }
+
+/* Inclusive Accessibility Modes (Senior Citizen & Low-Vision Support) */
+html.a11y-large-text {
+  font-size: 18px !important;
+}
+html.a11y-large-text button,
+html.a11y-large-text input,
+html.a11y-large-text select,
+html.a11y-large-text textarea {
+  font-size: 0.95rem !important;
+}
+
+body.a11y-high-contrast {
+  background-color: #ffffff !important;
+  color: #000000 !important;
+}
+body.a11y-high-contrast .bg-white,
+body.a11y-high-contrast .bg-\[\#faf8f5\] {
+  background-color: #ffffff !important;
+  border-color: #0f172a !important;
+}
+body.a11y-high-contrast .text-slate-500,
+body.a11y-high-contrast .text-slate-600 {
+  color: #0f172a !important;
+}

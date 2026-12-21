@@ -18,6 +18,21 @@ let deferredPwaPrompt = null;
 let allReports = [];
 let selectedReportId = null;
 let currentCategory = 'all';
+window.currentLang = localStorage.getItem('fms_lang') || 'en';
+window.statusMapEn = {
+  reported: 'Reported',
+  inspected: 'Inspection confirmed',
+  team_assigned: 'Team assigned',
+  in_progress: 'Work in progress',
+  resolved: 'Fixed'
+};
+window.statusMapHi = {
+  reported: 'शिकायत दर्ज',
+  inspected: 'निरीक्षण पूर्ण',
+  team_assigned: 'टीम नियुक्त',
+  in_progress: 'कार्य प्रगति पर',
+  resolved: 'समस्या हल'
+};
 
 // PWA installation listener
 window.addEventListener('beforeinstallprompt', (e) => {
@@ -28,7 +43,10 @@ window.addEventListener('beforeinstallprompt', (e) => {
 });
 
 document.addEventListener('DOMContentLoaded', () => {
+  applySavedAccessibility();
+  applyLanguageTranslations();
   updateUserInterfaceHeader();
+  fetchHeroStats();
   fetchReports();
 
   // Search input listener
@@ -56,7 +74,7 @@ document.addEventListener('DOMContentLoaded', () => {
   const forgotStep2 = document.getElementById('forgot-step2-form');
   if (forgotStep2) forgotStep2.addEventListener('submit', handleForgotStep2Submit);
 
-  // Handle deep links via query params (?action=forgot | ?action=login | ?action=report)
+  // Handle deep links via query params (?action=forgot | ?action=login | ?action=report | ?action=track)
   const urlParams = new URLSearchParams(window.location.search);
   const actionParam = urlParams.get('action');
   if (actionParam === 'forgot') {
@@ -65,6 +83,8 @@ document.addEventListener('DOMContentLoaded', () => {
     openAuthModal();
   } else if (actionParam === 'report') {
     setTimeout(() => openNewReportModal(), 200);
+  } else if (actionParam === 'track') {
+    openTrackModal();
   }
 
   // Photo upload preview
@@ -653,10 +673,41 @@ function showNotificationToast(message) {
 
 // ---------------- REPORTS DATA & LIST RENDERING ----------------
 
+async function fetchHeroStats() {
+  try {
+    const res = await fetch('/api/stats');
+    const s = await res.json();
+    const totalEl = document.getElementById('hero-stat-total');
+    const confirmsEl = document.getElementById('hero-stat-confirms');
+    const resolvedEl = document.getElementById('hero-stat-resolved');
+    const slaEl = document.getElementById('hero-stat-sla');
+
+    if (totalEl) totalEl.textContent = s.total ?? 0;
+    if (confirmsEl) confirmsEl.textContent = s.total_confirmations ?? 0;
+    if (resolvedEl) resolvedEl.textContent = `${s.resolved ?? 0} / ${s.total ?? 0}`;
+    if (slaEl) slaEl.textContent = `${s.sla_adherence || '95.4%'} SLA • ${s.in_progress ?? 0} in progress`;
+  } catch (err) {
+    console.warn('Stats load warning:', err);
+  }
+}
+
 async function fetchReports() {
   try {
     const res = await fetch('/api/reports');
     allReports = await res.json();
+
+    // Check URL ?report= parameter for shareable deep link
+    const urlParams = new URLSearchParams(window.location.search);
+    const sharedCode = urlParams.get('report');
+    if (sharedCode && allReports.length > 0) {
+      const matched = allReports.find(r =>
+        (r.report_code && r.report_code.toLowerCase() === sharedCode.toLowerCase()) ||
+        String(r.id) === sharedCode
+      );
+      if (matched) {
+        selectedReportId = matched.id;
+      }
+    }
 
     if (allReports.length > 0 && !selectedReportId) {
       selectedReportId = allReports[0].id;
@@ -838,17 +889,39 @@ async function renderSelectedReportDetail() {
     container.innerHTML = `
       <div class="bg-white rounded-2xl border border-[#e7e3da] p-5 shadow-sm space-y-4">
         
-        <div class="flex items-center justify-between text-xs">
-          <span class="font-mono font-bold text-slate-600 bg-slate-100 px-2.5 py-1 rounded-md">${report.report_code || `#FMS-2024-${report.id}`}</span>
-          <button onclick="shareReport('${report.report_code}')" class="flex items-center gap-1.5 px-3 py-1 rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50 font-semibold transition">
-            <i class="fa-solid fa-share-nodes"></i>
-            <span>Share</span>
-          </button>
+        <div class="flex items-center justify-between text-xs gap-2">
+          <div class="flex items-center gap-1.5">
+            <span class="font-mono font-bold text-slate-600 bg-slate-100 px-2.5 py-1 rounded-md">${report.report_code || `#FMS-2024-${report.id}`}</span>
+            ${report.priority === 'emergency' ? `<span class="px-2 py-0.5 rounded-full bg-rose-100 text-rose-800 font-bold text-[10px]">EMERGENCY</span>` : ''}
+          </div>
+          <div class="flex items-center gap-1.5">
+            <button onclick="speakCurrentReport(${report.id})" title="Listen aloud (Accessibility)" class="flex items-center gap-1 px-2.5 py-1 rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50 font-semibold transition">
+              <i class="fa-solid fa-volume-high text-[#164e3f]"></i>
+              <span>Listen</span>
+            </button>
+            <button onclick="shareReport('${report.report_code}')" class="flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50 font-semibold transition">
+              <i class="fa-solid fa-share-nodes"></i>
+              <span>Share</span>
+            </button>
+          </div>
         </div>
 
-        <div class="h-44 sm:h-52 rounded-xl overflow-hidden bg-slate-900 border border-slate-200">
-          <img src="${report.image_url || '/static/images/other.svg'}" alt="${escapeHtml(report.title)}" class="w-full h-full object-cover">
-        </div>
+        ${report.after_image_url ? `
+          <div class="grid grid-cols-2 gap-2">
+            <div class="relative h-36 rounded-xl overflow-hidden bg-slate-900 border border-slate-200">
+              <img src="${report.image_url || '/static/images/other.svg'}" alt="Before" class="w-full h-full object-cover">
+              <span class="absolute top-2 left-2 px-2 py-0.5 rounded bg-black/70 text-white text-[10px] font-bold">BEFORE</span>
+            </div>
+            <div class="relative h-36 rounded-xl overflow-hidden bg-emerald-950 border border-emerald-300">
+              <img src="${report.after_image_url}" alt="After Repair" class="w-full h-full object-cover">
+              <span class="absolute top-2 left-2 px-2 py-0.5 rounded bg-emerald-600 text-white text-[10px] font-bold">AFTER PROOF</span>
+            </div>
+          </div>
+        ` : `
+          <div class="h-44 sm:h-52 rounded-xl overflow-hidden bg-slate-900 border border-slate-200">
+            <img src="${report.image_url || '/static/images/other.svg'}" alt="${escapeHtml(report.title)}" class="w-full h-full object-cover">
+          </div>
+        `}
 
         <div>
           <h3 class="text-lg font-bold text-slate-900 leading-snug">
@@ -860,6 +933,7 @@ async function renderSelectedReportDetail() {
             <span>•</span>
             <span>${report.created_at || '2 days ago'}</span>
           </p>
+          <p class="text-xs text-slate-600 mt-2 leading-relaxed">${escapeHtml(report.description || '')}</p>
         </div>
 
         <div class="flex items-center gap-2 pt-1">
@@ -875,10 +949,30 @@ async function renderSelectedReportDetail() {
           </button>
         </div>
 
+        ${report.status === 'resolved' ? (
+          report.citizen_verified ? `
+            <div class="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-xs space-y-1">
+              <div class="flex items-center justify-between font-bold text-emerald-950">
+                <span><i class="fa-solid fa-circle-check text-emerald-600 mr-1"></i> Solution Verified by Citizen</span>
+                <span class="text-amber-500">${'★'.repeat(report.rating || 5)}${'☆'.repeat(5 - (report.rating || 5))}</span>
+              </div>
+              <p class="text-[11px] text-emerald-800 italic">"${escapeHtml(report.feedback_comment || 'Satisfactory resolution.')}"</p>
+            </div>
+          ` : `
+            <div class="p-3 rounded-xl bg-amber-50 border border-amber-300 text-xs space-y-2">
+              <div class="font-bold text-amber-950">Officer marked this Fixed. Please verify the work!</div>
+              <button onclick="openVerifyModal(${report.id}, '${escapeHtml(report.report_code || '')}', '${escapeHtml(report.title)}')" class="w-full py-2 bg-[#164e3f] hover:bg-[#103b30] text-white font-bold rounded-xl transition flex items-center justify-center gap-1.5">
+                <i class="fa-solid fa-star text-amber-300"></i>
+                <span>Verify Fix &amp; Rate (or Reopen)</span>
+              </button>
+            </div>
+          `
+        ) : ''}
+
         <div class="border-t border-b border-slate-100 py-3 space-y-2 text-xs">
           <div class="flex items-center justify-between">
             <span class="text-slate-500 flex items-center gap-1.5"><i class="fa-solid fa-building text-slate-400"></i> Responsible Department</span>
-            <strong class="text-slate-800 font-semibold">${escapeHtml(report.department || 'Public Works Department (PWD)')}</strong>
+            <strong class="text-slate-800 font-semibold text-right">${escapeHtml(report.department || 'Public Works Department (PWD)')}</strong>
           </div>
           <div class="flex items-center justify-between">
             <span class="text-slate-500 flex items-center gap-1.5"><i class="fa-regular fa-clock text-slate-400"></i> Target Response Time</span>
@@ -886,7 +980,7 @@ async function renderSelectedReportDetail() {
           </div>
           <div class="flex items-center justify-between">
             <span class="text-slate-500 flex items-center gap-1.5"><i class="fa-solid fa-helmet-safety text-slate-400"></i> Assigned Squad</span>
-            <strong class="text-blue-700 font-semibold">${escapeHtml(report.assigned_team || 'Pending Assignment')}</strong>
+            <strong class="text-blue-700 font-semibold text-right">${escapeHtml(report.assigned_team || 'Pending Assignment')}</strong>
           </div>
         </div>
 
@@ -952,6 +1046,7 @@ async function confirmReport(reportId) {
       }
 
       renderSelectedReportDetail();
+      fetchHeroStats();
       showNotificationToast(data.message || 'Confirmation recorded!');
     }
   } catch (err) {
@@ -963,15 +1058,18 @@ async function reportNotHere(reportId) {
   try {
     const res = await fetch(`/api/reports/${reportId}/not-here`, { method: 'POST' });
     const data = await res.json();
-    alert(data.message || 'Feedback recorded.');
+    showNotificationToast(data.message || 'Feedback recorded.');
   } catch (err) {
     console.error(err);
   }
 }
 
 function shareReport(code) {
-  navigator.clipboard.writeText(window.location.origin + '?report=' + code);
-  alert(`Report link copied to clipboard: ${code}`);
+  const url = `${window.location.origin}/?report=${encodeURIComponent(code)}`;
+  if (navigator.clipboard) {
+    navigator.clipboard.writeText(url).catch(() => {});
+  }
+  showNotificationToast(`Shareable tracking link copied: ${code}`);
 }
 
 function openNewReportModal() {
@@ -1031,6 +1129,7 @@ async function handleDeptUpdateSubmit(e) {
       closeModal('dept-modal');
       await fetchReports();
       await renderSelectedReportDetail();
+      fetchHeroStats();
 
       // Trigger realistic live SMS alert notification toast
       if (data.notification_alert) {
@@ -1040,6 +1139,28 @@ async function handleDeptUpdateSubmit(e) {
   } catch (err) {
     console.error('Failed to update report:', err);
   }
+}
+
+function compressImageToDataUrl(file, maxWidth = 900, quality = 0.78) {
+  return new Promise((resolve) => {
+    const reader = new FileReader();
+    reader.onload = (ev) => {
+      const img = new Image();
+      img.onload = () => {
+        const scale = Math.min(1, maxWidth / img.width);
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.round(img.width * scale);
+        canvas.height = Math.round(img.height * scale);
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        resolve(canvas.toDataURL('image/jpeg', quality));
+      };
+      img.onerror = () => resolve(ev.target.result);
+      img.src = ev.target.result;
+    };
+    reader.onerror = () => resolve(null);
+    reader.readAsDataURL(file);
+  });
 }
 
 async function handleNewReportSubmit(e) {
@@ -1059,6 +1180,16 @@ async function handleNewReportSubmit(e) {
   btn.innerHTML = `<i class="fa-solid fa-spinner fa-spin mr-1"></i> Submitting...`;
 
   try {
+    // Compress image client-side so Vercel serverless stores it cleanly with zero 404s
+    const photoFile = document.getElementById('report-photo-input')?.files?.[0];
+    if (photoFile) {
+      const dataUrl = await compressImageToDataUrl(photoFile);
+      if (dataUrl) {
+        formData.delete('photo');
+        formData.append('image_data_url', dataUrl);
+      }
+    }
+
     const res = await fetch('/api/reports', {
       method: 'POST',
       body: formData
@@ -1068,6 +1199,8 @@ async function handleNewReportSubmit(e) {
     if (data.success) {
       form.reset();
       document.getElementById('photo-preview').classList.add('hidden');
+      document.getElementById('ai-category-suggestion')?.classList.add('hidden');
+      document.getElementById('duplicate-warning-banner')?.classList.add('hidden');
       closeModal('new-report-modal');
 
       if (currentUser) {
@@ -1077,16 +1210,17 @@ async function handleNewReportSubmit(e) {
       }
 
       await fetchReports();
+      fetchHeroStats();
       selectedReportId = data.id;
       renderReportList();
       renderSelectedReportDetail();
-      showNotificationToast(data.message || 'Report submitted successfully (+20 Civic Karma Points)!');
+      showNotificationToast(`${data.message} Ticket ID: ${data.report_code}`);
     } else {
-      alert(data.error || 'Failed to submit report');
+      showNotificationToast(data.error || 'Failed to submit report');
     }
   } catch (err) {
     console.error(err);
-    alert('Error submitting report.');
+    showNotificationToast('Error submitting report. Please try again.');
   } finally {
     btn.disabled = false;
     btn.innerHTML = 'Submit Problem';
@@ -1205,4 +1339,420 @@ function toggleVoiceSpeechRecognition() {
     console.error('Error starting speech recognition:', err);
     isRecordingSpeech = false;
   }
+}
+
+// ---------------- SMART AUTO-CATEGORIZER & DUPLICATE DETECTOR ----------------
+
+let lastSuggestedCategory = null;
+const debouncedAiSuggest = debounce(async () => {
+  const title = (document.getElementById('report-title-input')?.value || '').trim();
+  const description = (document.getElementById('report-desc-input')?.value || '').trim();
+  const banner = document.getElementById('ai-category-suggestion');
+  const textEl = document.getElementById('ai-suggestion-text');
+  if (!banner || !textEl) return;
+
+  if ((title + description).length < 6) {
+    banner.classList.add('hidden');
+    return;
+  }
+
+  try {
+    const res = await fetch('/api/ai/suggest', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ title, description })
+    });
+    const data = await res.json();
+    lastSuggestedCategory = data.category;
+
+    const currentSelect = document.getElementById('report-category-select')?.value;
+    const emergencyBadge = data.is_emergency ? ` <span class="ml-1 px-1.5 py-0.5 rounded bg-rose-600 text-white text-[10px] font-bold">URGENT / CALL 112 IF LIFE-THREATENING</span>` : '';
+    textEl.innerHTML = `Smart Match: <strong>${escapeHtml(data.category.toUpperCase())}</strong> ➔ ${escapeHtml(data.department)}${emergencyBadge}`;
+
+    if (currentSelect !== data.category || data.is_emergency) {
+      banner.classList.remove('hidden');
+    } else {
+      banner.classList.add('hidden');
+    }
+  } catch (e) {}
+}, 450);
+
+function applyAiCategorySuggestion() {
+  const select = document.getElementById('report-category-select');
+  if (select && lastSuggestedCategory) {
+    select.value = lastSuggestedCategory;
+    document.getElementById('ai-category-suggestion')?.classList.add('hidden');
+    triggerDuplicateCheck();
+    showNotificationToast(`Category auto-selected: ${lastSuggestedCategory.toUpperCase()}`);
+  }
+}
+
+window.checkNearbyDuplicates = debounce(async (lat, lng) => {
+  const category = document.getElementById('report-category-select')?.value || '';
+  const banner = document.getElementById('duplicate-warning-banner');
+  const list = document.getElementById('duplicate-list-items');
+  if (!banner || !list || !lat || !lng) return;
+
+  try {
+    const res = await fetch(`/api/reports/check-duplicate?lat=${lat}&lng=${lng}&category=${encodeURIComponent(category)}`);
+    const data = await res.json();
+    const dups = data.duplicates || [];
+    if (!dups.length) {
+      banner.classList.add('hidden');
+      return;
+    }
+
+    list.innerHTML = dups.map(d => `
+      <div class="p-2 rounded-lg bg-white border border-amber-200 flex items-center justify-between gap-2">
+        <div class="min-w-0">
+          <div class="font-bold text-slate-900 truncate">${escapeHtml(d.title)}</div>
+          <div class="text-[10px] text-slate-500">${d.report_code} • ${d.distance_meters}m away • ${d.confirmations_count} confirms</div>
+        </div>
+        <button type="button" onclick="upvoteExistingFromDuplicate(${d.id})" class="px-2.5 py-1 bg-[#164e3f] text-white font-bold rounded-lg text-[11px] whitespace-nowrap">
+          Confirm (+5 pts)
+        </button>
+      </div>
+    `).join('');
+    banner.classList.remove('hidden');
+  } catch (e) {}
+}, 450);
+
+function triggerDuplicateCheck() {
+  const lat = parseFloat(document.getElementById('input-lat')?.value || '0');
+  const lng = parseFloat(document.getElementById('input-lng')?.value || '0');
+  if (lat && lng) window.checkNearbyDuplicates(lat, lng);
+}
+
+async function upvoteExistingFromDuplicate(reportId) {
+  closeModal('new-report-modal');
+  await confirmReport(reportId);
+  await window.selectReport(reportId);
+}
+
+// ---------------- TRACK COMPLAINT BY TICKET ID ----------------
+
+function openTrackModal() {
+  openModal('track-modal');
+}
+
+function quickTrackTicket(code) {
+  const input = document.getElementById('track-code-input');
+  if (input) input.value = code;
+  lookupTicketByCode(code);
+}
+
+function handleTrackSubmit(e) {
+  e.preventDefault();
+  const code = (document.getElementById('track-code-input')?.value || '').trim();
+  if (code) lookupTicketByCode(code);
+}
+
+async function lookupTicketByCode(code) {
+  const container = document.getElementById('track-result-container');
+  if (!container) return;
+  container.innerHTML = `<div class="p-6 text-center text-slate-400"><i class="fa-solid fa-spinner fa-spin text-lg text-[#164e3f]"></i><p class="mt-2">Searching municipal records...</p></div>`;
+
+  try {
+    const res = await fetch(`/api/reports/track?code=${encodeURIComponent(code)}`);
+    const data = await res.json();
+    if (!data.success || !data.report) {
+      container.innerHTML = `<div class="p-4 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 font-semibold">${escapeHtml(data.error || 'Ticket not found.')}</div>`;
+      return;
+    }
+
+    const r = data.report;
+    const stages = ['reported', 'inspected', 'team_assigned', 'in_progress', 'resolved'];
+    const currentIdx = Math.max(0, stages.indexOf(r.status));
+    const labels = ['Submitted', 'Inspected', 'Team Assigned', 'In Progress', 'Resolved'];
+
+    const stepperHtml = stages.map((st, idx) => {
+      const done = idx <= currentIdx;
+      return `
+        <div class="flex-1 text-center">
+          <div class="w-6 h-6 mx-auto rounded-full flex items-center justify-center text-[10px] font-bold ${done ? 'bg-[#164e3f] text-white' : 'bg-slate-200 text-slate-500'}">
+            ${done ? '✓' : idx + 1}
+          </div>
+          <div class="text-[10px] mt-1 font-semibold ${done ? 'text-[#164e3f]' : 'text-slate-400'}">${labels[idx]}</div>
+        </div>
+      `;
+    }).join('');
+
+    const timelineHtml = (r.timeline || []).map(ev => `
+      <div class="p-2.5 bg-slate-50 rounded-lg border border-slate-200">
+        <div class="flex items-center justify-between font-bold text-slate-900">
+          <span>${escapeHtml(ev.title)}</span>
+          <span class="font-mono text-[10px] text-slate-400">${escapeHtml(ev.created_at)}</span>
+        </div>
+        <p class="text-[11px] text-slate-600 mt-0.5">${escapeHtml(ev.comment)}</p>
+        <div class="text-[10px] text-slate-400 mt-0.5">${escapeHtml(ev.actor)}</div>
+      </div>
+    `).join('');
+
+    container.innerHTML = `
+      <div class="space-y-3">
+        <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
+          <div class="flex items-center justify-between">
+            <span class="font-mono font-bold text-slate-800">${escapeHtml(r.report_code)}</span>
+            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold badge-status-${r.status}">${r.status.replace('_', ' ').toUpperCase()}</span>
+          </div>
+          <div class="font-bold text-sm text-slate-900">${escapeHtml(r.title)}</div>
+          <div class="text-[11px] text-slate-500"><i class="fa-solid fa-location-dot text-rose-500 mr-1"></i>${escapeHtml(r.street_address)} (${escapeHtml(r.ward || '')})</div>
+          <div class="grid grid-cols-2 gap-2 pt-2 border-t border-slate-200 text-[11px]">
+            <div>Dept: <strong class="text-slate-800">${escapeHtml(r.department)}</strong></div>
+            <div>Squad: <strong class="text-blue-700">${escapeHtml(r.assigned_team || 'Pending')}</strong></div>
+          </div>
+        </div>
+
+        <div class="flex items-start justify-between gap-1 py-2">${stepperHtml}</div>
+
+        <div class="space-y-2 max-h-48 overflow-y-auto">${timelineHtml}</div>
+
+        <div class="pt-2 flex justify-end">
+          <button type="button" onclick="closeModal('track-modal'); selectReport(${r.id});" class="px-4 py-2 bg-[#164e3f] text-white font-bold rounded-xl text-xs">
+            Highlight on Map &amp; Details ➔
+          </button>
+        </div>
+      </div>
+    `;
+  } catch (err) {
+    container.innerHTML = `<div class="p-4 rounded-xl bg-rose-50 text-rose-800">Failed to look up ticket.</div>`;
+  }
+}
+
+// ---------------- CITIZEN VERIFICATION & REOPEN ----------------
+
+function openVerifyModal(reportId, code, title) {
+  document.getElementById('verify-report-id').value = reportId;
+  document.getElementById('verify-target-title').textContent = `${code} — ${title}`;
+  setVerifyRating(5);
+  document.getElementById('verify-feedback-input').value = '';
+  document.getElementById('reopen-reason-input').value = '';
+  openModal('verify-modal');
+}
+
+function setVerifyRating(stars) {
+  document.getElementById('verify-rating-val').value = stars;
+  document.querySelectorAll('.verify-star').forEach((btn, idx) => {
+    btn.className = `verify-star ${idx < stars ? 'text-amber-400' : 'text-slate-300'}`;
+  });
+}
+
+async function submitVerifyFix() {
+  const reportId = document.getElementById('verify-report-id').value;
+  const rating = parseInt(document.getElementById('verify-rating-val').value || '5', 10);
+  const feedback_comment = document.getElementById('verify-feedback-input').value.trim();
+
+  try {
+    const res = await fetch(`/api/reports/${reportId}/verify`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        rating,
+        feedback_comment,
+        actor: currentUser ? currentUser.name : 'Resident',
+        user_id: currentUser ? currentUser.id : null
+      })
+    });
+    const data = await res.json();
+    if (data.success) {
+      closeModal('verify-modal');
+      if (currentUser) {
+        currentUser.civic_points = (currentUser.civic_points || 100) + 10;
+        localStorage.setItem('fms_current_user', JSON.stringify(currentUser));
+        updateUserInterfaceHeader();
+      }
+      await fetchReports();
+      await renderSelectedReportDetail();
+      fetchHeroStats();
+      showNotificationToast(data.message);
+    } else {
+      showNotificationToast(data.error || 'Verification failed.');
+    }
+  } catch (err) {
+    console.error(err);
+  }
+}
+
+async function submitReopenIssue() {
+  const reportId = document.getElementById('verify-report-id').value;
+  const reason = document.getElementById('reopen-reason-input').value.trim() || 'Issue remains unresolved on site.';
+
+  try {
+    const res = await fetch(`/api/reports/${reportId}/reopen`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        reason,
+        actor: currentUser ? currentUser.name : 'Resident'
+      })
+    });
+    const data = await res.json();
+    if (data.success) {
+      closeModal('verify-modal');
+      await fetchReports();
+      await renderSelectedReportDetail();
+      fetchHeroStats();
+      showNotificationToast(data.message);
+    } else {
+      showNotificationToast(data.error || 'Could not reopen ticket.');
+    }
+  } catch (err) {
+    console.error(err);
+  }
+}
+
+// ---------------- AI CIVIC ASSISTANT CHATBOT ----------------
+
+function toggleAiChat() {
+  const panel = document.getElementById('ai-chat-panel');
+  if (panel) panel.classList.toggle('hidden');
+}
+
+function sendAiQuickPrompt(text) {
+  const input = document.getElementById('ai-chat-input');
+  if (input) input.value = text;
+  sendAiMessage(text);
+}
+
+function handleAiChatSubmit(e) {
+  e.preventDefault();
+  const input = document.getElementById('ai-chat-input');
+  const text = (input?.value || '').trim();
+  if (!text) return;
+  input.value = '';
+  sendAiMessage(text);
+}
+
+async function sendAiMessage(text) {
+  const box = document.getElementById('ai-chat-messages');
+  if (!box) return;
+
+  box.innerHTML += `<div class="ml-8 p-2.5 rounded-xl bg-[#164e3f] text-white text-right">${escapeHtml(text)}</div>`;
+  box.scrollTop = box.scrollHeight;
+
+  try {
+    const res = await fetch('/api/assistant/chat', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ message: text, lang: window.currentLang || 'en' })
+    });
+    const data = await res.json();
+
+    const formattedReply = escapeHtml(data.reply || '').replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>').replace(/\n/g, '<br>');
+    const actionsHtml = (data.actions || []).map(a => `
+      <button type="button" onclick="runAssistantAction('${a.action}', '${escapeHtml(a.code || '')}')" class="px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-900 border border-emerald-200 font-bold text-[11px]">
+        ${escapeHtml(a.label)}
+      </button>
+    `).join('');
+
+    box.innerHTML += `
+      <div class="mr-6 p-2.5 rounded-xl bg-white border border-slate-200 text-slate-700 space-y-2">
+        <div class="leading-relaxed">${formattedReply}</div>
+        ${actionsHtml ? `<div class="flex flex-wrap gap-1.5 pt-1">${actionsHtml}</div>` : ''}
+      </div>
+    `;
+    box.scrollTop = box.scrollHeight;
+  } catch (err) {
+    box.innerHTML += `<div class="p-2 rounded-xl bg-rose-50 text-rose-700">Assistant unavailable right now.</div>`;
+  }
+}
+
+function runAssistantAction(action, code) {
+  if (action === 'open_report') openNewReportModal();
+  else if (action === 'open_track') {
+    openTrackModal();
+    if (code) quickTrackTicket(code);
+  }
+  else if (action === 'open_forgot') openForgotPasswordTab();
+  else if (action === 'open_login') openAuthModal();
+  else if (action === 'open_emergency') openModal('emergency-modal');
+  else if (action === 'go_citizen') window.location.href = '/citizen-dashboard';
+  else if (action === 'open_help') document.getElementById('about-help-section')?.scrollIntoView({ behavior: 'smooth' });
+}
+
+// ---------------- ACCESSIBILITY (A+, HIGH CONTRAST, VOICE READOUT) & EN/HI TOGGLE ----------------
+
+function speakCurrentReport(reportId) {
+  if (!('speechSynthesis' in window)) {
+    showNotificationToast('Voice readout is not supported in this browser.');
+    return;
+  }
+  const r = allReports.find(item => item.id === reportId);
+  if (!r) return;
+  window.speechSynthesis.cancel();
+  const statusClean = (r.status || '').replace('_', ' ');
+  const text = `Ticket ${r.report_code}. ${r.title}. Location: ${r.street_address}. Current status is ${statusClean}. Handled by ${r.department}. Confirmed by ${r.confirmations_count} neighbors.`;
+  const utter = new SpeechSynthesisUtterance(text);
+  utter.lang = 'en-IN';
+  window.speechSynthesis.speak(utter);
+  showNotificationToast('Reading report summary aloud...');
+}
+
+function toggleLargeTextMode() {
+  const active = document.documentElement.classList.toggle('a11y-large-text');
+  localStorage.setItem('fms_large_text', active ? '1' : '0');
+  const btn = document.getElementById('btn-a11y-size');
+  if (btn) btn.classList.toggle('bg-emerald-100', active);
+}
+
+function toggleHighContrastMode() {
+  const active = document.body.classList.toggle('a11y-high-contrast');
+  localStorage.setItem('fms_high_contrast', active ? '1' : '0');
+  const btn = document.getElementById('btn-a11y-contrast');
+  if (btn) btn.classList.toggle('bg-slate-900', active);
+  if (btn) btn.classList.toggle('text-white', active);
+}
+
+function applySavedAccessibility() {
+  if (localStorage.getItem('fms_large_text') === '1') {
+    document.documentElement.classList.add('a11y-large-text');
+    document.getElementById('btn-a11y-size')?.classList.add('bg-emerald-100');
+  }
+  if (localStorage.getItem('fms_high_contrast') === '1') {
+    document.body.classList.add('a11y-high-contrast');
+    document.getElementById('btn-a11y-contrast')?.classList.add('bg-slate-900', 'text-white');
+  }
+}
+
+const i18nDict = {
+  en: {
+    nav_home: 'Home',
+    nav_report: 'Report Problem',
+    nav_track: 'Track Complaint',
+    nav_help: 'Help & Impact',
+    hero_title: 'See a problem?<br>Track the fix.',
+    hero_subtitle: 'Report neighborhood problems, get them confirmed by your community, and track updates from the responsible municipal team — all in one place.',
+    btn_report: 'Report Problem',
+    btn_track: 'Track Ticket'
+  },
+  hi: {
+    nav_home: 'होम',
+    nav_report: 'समस्या दर्ज करें',
+    nav_track: 'शिकायत ट्रैक करें',
+    nav_help: 'सहायता व प्रभाव',
+    hero_title: 'समस्या दिखी?<br>समाधान ट्रैक करें।',
+    hero_subtitle: 'अपने क्षेत्र की सड़क, स्ट्रीटलाइट, पानी या कचरा समस्या दर्ज करें, पड़ोसियों से पुष्टि कराएं और नगर निगम की लाइव प्रगति देखें।',
+    btn_report: 'समस्या दर्ज करें',
+    btn_track: 'टिकट ट्रैक करें'
+  }
+};
+
+function toggleLanguage() {
+  window.currentLang = window.currentLang === 'en' ? 'hi' : 'en';
+  localStorage.setItem('fms_lang', window.currentLang);
+  applyLanguageTranslations();
+  if (typeof updateMapMarkers === 'function') updateMapMarkers(allReports);
+  showNotificationToast(window.currentLang === 'hi' ? 'भाषा हिंदी में बदली गई' : 'Language switched to English');
+}
+
+function applyLanguageTranslations() {
+  const lang = window.currentLang || 'en';
+  const dict = i18nDict[lang] || i18nDict.en;
+  const langBtn = document.getElementById('btn-lang-toggle');
+  if (langBtn) langBtn.textContent = lang === 'en' ? 'EN / हिं' : 'हिं / EN';
+
+  document.querySelectorAll('[data-i18n]').forEach(el => {
+    const key = el.getAttribute('data-i18n');
+    if (dict[key]) el.innerHTML = dict[key];
+  });
 }

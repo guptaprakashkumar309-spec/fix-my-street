@@ -272,8 +272,8 @@
           <!-- Status filter -->
           <div class="sm:col-span-3">
             <select id="status-filter" class="w-full py-2.5 px-3 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-[#164e3f] bg-white">
-              <option value="all">All Stages (सभी स्थितियां)</option>
-              <option value="reported">Reported (New Complaint)</option>
+              <option value="all">All Stages</option>
+              <option value="reported">Reported (New / Reopened)</option>
               <option value="inspected">Inspection Confirmed</option>
               <option value="team_assigned">Team Assigned</option>
               <option value="in_progress">Work in Progress</option>
@@ -587,7 +587,13 @@
       const sortFilter = document.getElementById('sort-filter')?.value || 'priority';
 
       let filtered = allReports.filter(r => {
-        const matchDept = (activeDept === 'all') || (r.department && r.department.toLowerCase().includes(activeDept.toLowerCase()));
+        const deptStr = (r.department || '').toLowerCase();
+        const filterStr = activeDept.toLowerCase();
+        const matchDept = (activeDept === 'all') ||
+          deptStr.includes(filterStr) ||
+          (filterStr.includes('sanitation') && (deptStr.includes('waste') || deptStr.includes('sanitation'))) ||
+          (filterStr.includes('jal sansthan') && deptStr.includes('water')) ||
+          (filterStr.includes('public works') && (deptStr.includes('pwd') || deptStr.includes('public spaces') || deptStr.includes('civil')));
         const matchStatus = (statusFilter === 'all') || (r.status === statusFilter);
         const matchCat = (catFilter === 'all') || (r.category === catFilter);
         const matchSearch = !search ||
@@ -666,6 +672,7 @@
               <span class="px-2.5 py-1 rounded-full font-bold text-xs ${badgeClass}">
                 ${statusLabel}
               </span>
+              ${r.after_image_url ? `<div class="text-[10px] text-emerald-700 font-bold mt-1"><i class="fa-solid fa-camera mr-0.5"></i> After Proof Uploaded</div>` : ''}
             </td>
 
             <!-- Target SLA -->
@@ -694,6 +701,7 @@
     function openActionModal(reportId) {
       const r = allReports.find(item => item.id === reportId);
       if (!r) return;
+      const user = JSON.parse(localStorage.getItem('fms_current_user') || 'null');
 
       document.getElementById('action-report-id').value = r.id;
       document.getElementById('modal-ticket-code').textContent = r.report_code || `#FMS-2024-${r.id}`;
@@ -701,16 +709,43 @@
       document.getElementById('action-status-select').value = r.status;
       document.getElementById('action-team-input').value = r.assigned_team === 'Pending Assignment' ? 'Rapid Road Squad #4' : (r.assigned_team || '');
       document.getElementById('action-eta-input').value = r.target_resolution_date || 'Within 48 Hours';
-      document.getElementById('action-comment-input').value = `Inspection conducted by Junior Engineer. Repair team deployed with materials on-site.`;
+      document.getElementById('action-comment-input').value = `Inspection conducted by field engineer. Repair team deployed with materials on-site.`;
+      const photoInput = document.getElementById('action-photo-input');
+      if (photoInput) photoInput.value = '';
+
+      if (user && (user.role === 'officer' || user.role === 'admin')) {
+        document.getElementById('action-officer-input').value = `${user.name}${user.department ? ' (' + user.department + ')' : ''}`;
+      }
 
       document.getElementById('action-modal').classList.remove('hidden');
+    }
+
+    function compressAfterPhotoToDataUrl(file, maxWidth = 900, quality = 0.78) {
+      return new Promise((resolve) => {
+        const reader = new FileReader();
+        reader.onload = (ev) => {
+          const img = new Image();
+          img.onload = () => {
+            const scale = Math.min(1, maxWidth / img.width);
+            const canvas = document.createElement('canvas');
+            canvas.width = Math.round(img.width * scale);
+            canvas.height = Math.round(img.height * scale);
+            canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+            resolve(canvas.toDataURL('image/jpeg', quality));
+          };
+          img.onerror = () => resolve(ev.target.result);
+          img.src = ev.target.result;
+        };
+        reader.onerror = () => resolve(null);
+        reader.readAsDataURL(file);
+      });
     }
 
     async function handleActionSubmit(e) {
       e.preventDefault();
       const user = JSON.parse(localStorage.getItem('fms_current_user') || 'null');
       if (user && user.role === 'citizen') {
-        alert("Permission Denied: Citizens cannot modify municipal repair status. Please sign in as a Department Officer or Admin.");
+        showNotificationToast("Permission Denied: Citizens cannot modify municipal repair status. Please switch to Officer mode.");
         return;
       }
 
@@ -720,12 +755,18 @@
       const target_resolution_date = document.getElementById('action-eta-input').value.trim();
       const actor = document.getElementById('action-officer-input').value.trim();
       const comment = document.getElementById('action-comment-input').value.trim();
+      const photoFile = document.getElementById('action-photo-input')?.files?.[0];
 
       const btn = document.getElementById('btn-submit-action');
       btn.disabled = true;
       btn.innerHTML = `<i class="fa-solid fa-spinner fa-spin mr-1"></i> Dispatching...`;
 
       try {
+        let after_image_data_url = null;
+        if (photoFile) {
+          after_image_data_url = await compressAfterPhotoToDataUrl(photoFile);
+        }
+
         const res = await fetch(`/api/reports/${reportId}/department/update`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -735,6 +776,7 @@
             target_resolution_date,
             actor,
             comment,
+            after_image_data_url,
             user_role: user ? user.role : 'officer'
           })
         });
@@ -749,11 +791,11 @@
             showNotificationToast(data.notification_alert);
           }
         } else {
-          alert(data.error || 'Failed to update ticket.');
+          showNotificationToast(data.error || 'Failed to update ticket.');
         }
       } catch (err) {
         console.error('Update failed:', err);
-        alert('Could not update work order.');
+        showNotificationToast('Could not update work order.');
       } finally {
         btn.disabled = false;
         btn.innerHTML = `<i class="fa-solid fa-check"></i> Submit Update & Send Citizen Alert`;

@@ -118,10 +118,19 @@ def init_db():
     )
     ''')
 
-    try:
-        cursor.execute("ALTER TABLE reports ADD COLUMN after_image_url TEXT")
-    except Exception:
-        pass
+    migration_cols = [
+        ("after_image_url", "TEXT"),
+        ("citizen_verified", "INTEGER DEFAULT 0"),
+        ("rating", "INTEGER"),
+        ("feedback_comment", "TEXT"),
+        ("verified_at", "TEXT"),
+        ("priority", "TEXT DEFAULT 'normal'")
+    ]
+    for col_name, col_type in migration_cols:
+        try:
+            cursor.execute(f"ALTER TABLE reports ADD COLUMN {col_name} {col_type}")
+        except Exception:
+            pass
 
     conn.commit()
     conn.close()
@@ -237,8 +246,10 @@ def seed_sample_data():
             "lat": 27.1600,
             "lng": 78.0100,
             "image_url": "/static/images/garbage.svg",
+            "after_image_url": "/static/images/after-clean.svg",
             "status": "resolved",
             "confirmations_count": 42,
+            "priority": "high",
             "department": "Nagar Nigam Solid Waste Wing",
             "assigned_team": "Sanitation Zone 2 Compactor Squad",
             "target_resolution_date": "Resolved",
@@ -382,14 +393,15 @@ def seed_sample_data():
         cursor.execute('''
         INSERT INTO reports (
             user_id, report_code, title, category, description, street_address, ward, landmark,
-            lat, lng, image_url, status, confirmations_count,
+            lat, lng, image_url, after_image_url, status, confirmations_count, priority,
             department, assigned_team, target_resolution_date, reporter_name,
             created_at, updated_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         ''', (
             item.get("user_id", 1), item["report_code"], item["title"], item["category"], item["description"],
             item["street_address"], item["ward"], item["landmark"], item["lat"], item["lng"],
-            item["image_url"], item["status"], item["confirmations_count"],
+            item["image_url"], item.get("after_image_url"), item["status"], item["confirmations_count"],
+            item.get("priority", "high" if item["confirmations_count"] >= 20 else "normal"),
             item["department"], item["assigned_team"], item["target_resolution_date"],
             item["reporter_name"], item["created_at"], item["updated_at"]
         ))
