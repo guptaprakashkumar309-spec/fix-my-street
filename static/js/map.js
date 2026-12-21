@@ -64,24 +64,43 @@ function toggleMapLayer() {
   }
 }
 
-// Auto-detect user's real Indian location using GPS with IP fallback
-function detectAndCenterUserLocation() {
-  if (navigator.geolocation) {
-    navigator.geolocation.getCurrentPosition(
-      (pos) => {
-        userCoords.lat = pos.coords.latitude;
-        userCoords.lng = pos.coords.longitude;
-        displayUserLocationOnMap(userCoords.lat, userCoords.lng, "Your GPS Location");
-      },
-      () => {
-        // Fallback to IP geolocation
-        fetchUserLocationFromIP();
-      },
-      { timeout: 5000, enableHighAccuracy: true }
-    );
-  } else {
-    fetchUserLocationFromIP();
+// Auto-detect user's real location using GPS (High Accuracy -> Network Wi-Fi -> Client IP)
+function requestBrowserPosition(onSuccess, onFailure) {
+  if (!navigator.geolocation) {
+    onFailure({ code: 0, message: 'Geolocation not supported' });
+    return;
   }
+
+  navigator.geolocation.getCurrentPosition(
+    onSuccess,
+    (err) => {
+      // If user explicitly denied permission, do not retry; report directly
+      if (err && err.code === 1) {
+        onFailure(err);
+        return;
+      }
+      // Retry with standard network/Wi-Fi accuracy (much faster & more reliable on laptops/indoors)
+      navigator.geolocation.getCurrentPosition(
+        onSuccess,
+        onFailure,
+        { timeout: 8000, enableHighAccuracy: false, maximumAge: 120000 }
+      );
+    },
+    { timeout: 6000, enableHighAccuracy: true, maximumAge: 30000 }
+  );
+}
+
+function detectAndCenterUserLocation() {
+  requestBrowserPosition(
+    (pos) => {
+      userCoords.lat = pos.coords.latitude;
+      userCoords.lng = pos.coords.longitude;
+      displayUserLocationOnMap(userCoords.lat, userCoords.lng, "Your GPS Location");
+    },
+    () => {
+      fetchUserLocationFromIP();
+    }
+  );
 }
 
 async function fetchUserLocationFromIP() {
@@ -369,46 +388,49 @@ async function autoFillAddressFromCoords(lat, lng) {
 
 function locateUser() {
   const btn = document.getElementById('btn-locate-me');
-  if (btn) btn.innerHTML = `<i class="fa-solid fa-spinner fa-spin mr-1"></i>`;
+  if (btn) btn.innerHTML = `<i class="fa-solid fa-spinner fa-spin mr-1"></i> Locating...`;
 
-  if (navigator.geolocation) {
-    navigator.geolocation.getCurrentPosition(
-      (pos) => {
-        const lat = pos.coords.latitude;
-        const lng = pos.coords.longitude;
-        userCoords.lat = lat;
-        userCoords.lng = lng;
+  const resetBtnLabel = () => {
+    if (btn) {
+      btn.innerHTML = `<i class="fa-solid fa-crosshairs mr-1"></i> ${window.currentLang === 'hi' ? 'मेरी वर्तमान लोकेशन लें' : 'Use Current GPS'}`;
+    }
+  };
 
-        if (pickerMap && pickerMarker) {
-          pickerMarker.setLatLng([lat, lng]);
-          pickerMap.setView([lat, lng], 16);
-        }
-        if (mainMap) {
-          mainMap.setView([lat, lng], 16, { animate: true });
-        }
-        setPickerCoordinates(lat, lng);
-        autoFillAddressFromCoords(lat, lng);
-        displayUserLocationOnMap(lat, lng, "Your GPS Location");
+  requestBrowserPosition(
+    (pos) => {
+      const lat = pos.coords.latitude;
+      const lng = pos.coords.longitude;
+      userCoords.lat = lat;
+      userCoords.lng = lng;
 
-        if (btn) btn.innerHTML = `<i class="fa-solid fa-crosshairs mr-1"></i> ${window.currentLang === 'hi' ? 'मेरी वर्तमान लोकेशन लें' : 'Use Current Location'}`;
-      },
-      async () => {
-        // Fallback to IP
-        await fetchUserLocationFromIP();
-        if (pickerMap && pickerMarker) {
-          pickerMarker.setLatLng([userCoords.lat, userCoords.lng]);
-          pickerMap.setView([userCoords.lat, userCoords.lng], 15);
-        }
-        setPickerCoordinates(userCoords.lat, userCoords.lng);
-        autoFillAddressFromCoords(userCoords.lat, userCoords.lng);
-        if (btn) btn.innerHTML = `<i class="fa-solid fa-crosshairs mr-1"></i> ${window.currentLang === 'hi' ? 'मेरी वर्तमान लोकेशन लें' : 'Use Current Location'}`;
-      },
-      { timeout: 7000, enableHighAccuracy: true }
-    );
-  } else {
-    fetchUserLocationFromIP();
-    if (btn) btn.innerHTML = `<i class="fa-solid fa-crosshairs mr-1"></i> ${window.currentLang === 'hi' ? 'मेरी वर्तमान लोकेशन लें' : 'Use Current Location'}`;
-  }
+      if (pickerMap && pickerMarker) {
+        pickerMarker.setLatLng([lat, lng]);
+        pickerMap.setView([lat, lng], 16);
+      }
+      if (mainMap) {
+        mainMap.setView([lat, lng], 16, { animate: true });
+      }
+      setPickerCoordinates(lat, lng);
+      autoFillAddressFromCoords(lat, lng);
+      displayUserLocationOnMap(lat, lng, "Your GPS Location");
+      resetBtnLabel();
+    },
+    async (err) => {
+      if (err && err.code === 1 && typeof showNotificationToast === 'function') {
+        showNotificationToast("Browser GPS permission is blocked. Click the lock/site-settings icon next to the URL to allow Location, or using your network city.");
+      } else if (typeof showNotificationToast === 'function') {
+        showNotificationToast("Precise GPS unavailable on this device; centering using your network location.");
+      }
+      await fetchUserLocationFromIP();
+      if (pickerMap && pickerMarker) {
+        pickerMarker.setLatLng([userCoords.lat, userCoords.lng]);
+        pickerMap.setView([userCoords.lat, userCoords.lng], 15);
+      }
+      setPickerCoordinates(userCoords.lat, userCoords.lng);
+      autoFillAddressFromCoords(userCoords.lat, userCoords.lng);
+      resetBtnLabel();
+    }
+  );
 }
 
 function openNewReportAtCoords(lat, lng, address) {

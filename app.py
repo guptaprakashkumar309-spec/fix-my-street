@@ -365,34 +365,70 @@ def get_my_reports():
 
 @app.route('/api/my-location', methods=['GET'])
 def get_my_location():
-    """Detect client's real location in India via IP geolocation fallback"""
-    try:
-        req = urllib.request.Request('https://ipapi.co/json/', headers={'User-Agent': 'FixMyStreet-India/1.0'})
-        with urllib.request.urlopen(req, timeout=3) as resp:
-            data = json.loads(resp.read().decode())
-            lat = float(data.get('latitude', 27.4980))
-            lng = float(data.get('longitude', 77.6820))
-            city = data.get('city', 'Mathura')
-            region = data.get('region', 'Uttar Pradesh')
+    """Detect client's real location using Vercel Edge Geo headers, client IP, or fallback"""
+    # 1. Vercel automatically injects real client geo headers on production requests
+    v_lat = request.headers.get('X-Vercel-IP-Latitude')
+    v_lng = request.headers.get('X-Vercel-IP-Longitude')
+    v_city = request.headers.get('X-Vercel-IP-City')
+    v_region = request.headers.get('X-Vercel-IP-Country-Region')
+    v_country = request.headers.get('X-Vercel-IP-Country', 'IN')
+
+    if v_lat and v_lng:
+        try:
+            city_name = urllib.parse.unquote(v_city or 'Your Area')
+            region_name = urllib.parse.unquote(v_region or '')
+            country_name = 'India' if v_country == 'IN' else v_country
             return jsonify({
                 "success": True,
-                "lat": lat,
-                "lng": lng,
-                "city": city,
-                "region": region,
-                "country": data.get('country_name', 'India'),
-                "display": f"{city}, {region}, India"
+                "source": "vercel_edge_geo",
+                "lat": float(v_lat),
+                "lng": float(v_lng),
+                "city": city_name,
+                "region": region_name,
+                "country": country_name,
+                "display": f"{city_name}{', ' + region_name if region_name else ''}, {country_name}"
             })
+        except (ValueError, TypeError):
+            pass
+
+    # 2. Fallback: look up the actual client IP from X-Forwarded-For (never the server IP)
+    forwarded_for = request.headers.get('X-Forwarded-For', '')
+    client_ip = forwarded_for.split(',')[0].strip() if forwarded_for else (request.headers.get('X-Real-Ip') or '')
+    if client_ip in ('127.0.0.1', '::1', 'localhost'):
+        client_ip = ''
+
+    try:
+        geo_url = f"https://ipwho.is/{client_ip}" if client_ip else "https://ipwho.is/"
+        req = urllib.request.Request(geo_url, headers={'User-Agent': 'FixMyStreet-India/1.0'})
+        with urllib.request.urlopen(req, timeout=3) as resp:
+            data = json.loads(resp.read().decode())
+            if data.get('success', True) and data.get('latitude') and data.get('longitude'):
+                city = data.get('city') or 'Mathura'
+                region = data.get('region') or 'Uttar Pradesh'
+                country = data.get('country') or 'India'
+                return jsonify({
+                    "success": True,
+                    "source": "client_ip",
+                    "lat": float(data['latitude']),
+                    "lng": float(data['longitude']),
+                    "city": city,
+                    "region": region,
+                    "country": country,
+                    "display": f"{city}, {region}, {country}"
+                })
     except Exception:
-        return jsonify({
-            "success": True,
-            "lat": 27.4980,
-            "lng": 77.6820,
-            "city": "Mathura",
-            "region": "Uttar Pradesh",
-            "country": "India",
-            "display": "Mathura, Uttar Pradesh, India"
-        })
+        pass
+
+    return jsonify({
+        "success": True,
+        "source": "default",
+        "lat": 27.4980,
+        "lng": 77.6820,
+        "city": "Mathura",
+        "region": "Uttar Pradesh",
+        "country": "India",
+        "display": "Mathura, Uttar Pradesh, India"
+    })
 
 @app.route('/api/geocode', methods=['GET'])
 def geocode_search():
